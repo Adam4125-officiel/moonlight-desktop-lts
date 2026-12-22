@@ -1007,6 +1007,41 @@ private slots:
         QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, false));
     }
 
+    void fullScreenCapture_data()
+    {
+        QTest::addColumn<bool>("fullScreen");
+        QTest::addColumn<bool>("gameMouse");
+        QTest::addColumn<bool>("captured");
+        QTest::addColumn<bool>("locked");
+        QTest::addColumn<int>("expected");
+
+        const auto row = [](const char* name, bool fullScreen, bool gameMouse, bool captured, bool locked,
+                            FullScreenCapture expected) {
+            QTest::newRow(name) << fullScreen << gameMouse << captured << locked << int(expected);
+        };
+        row("enter, game, free", true, true, false, false, FullScreenCapture::Capture);
+        row("enter, desktop, free", true, false, false, false, FullScreenCapture::Capture);
+        row("enter, desktop, free, locked", true, false, false, true, FullScreenCapture::Capture);
+        row("enter, captured", true, true, true, false, FullScreenCapture::Keep);
+        row("leave, game, captured", false, true, true, false, FullScreenCapture::Free);
+        row("leave, game, captured, locked", false, true, true, true, FullScreenCapture::Free);
+        row("leave, game, free", false, true, false, false, FullScreenCapture::Keep);
+        row("leave, desktop, captured", false, false, true, false, FullScreenCapture::Keep);
+        row("leave, desktop, free", false, false, false, false, FullScreenCapture::Keep);
+        row("leave, desktop, captured, locked", false, false, true, true, FullScreenCapture::Unlock);
+        row("leave, desktop, free, locked", false, false, false, true, FullScreenCapture::Unlock);
+    }
+
+    void fullScreenCapture()
+    {
+        QFETCH(bool, fullScreen);
+        QFETCH(bool, gameMouse);
+        QFETCH(bool, captured);
+        QFETCH(bool, locked);
+        QFETCH(int, expected);
+        QCOMPARE(int(captureAfterFullScreenChange(fullScreen, gameMouse, captured, locked)), expected);
+    }
+
     void touches()
     {
         TouchGate gate;

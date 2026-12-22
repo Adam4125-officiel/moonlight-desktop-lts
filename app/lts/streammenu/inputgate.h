@@ -94,6 +94,19 @@ private:
     QSet<int> m_LocalButtons; // Still down here, but released on the host
 };
 
+// What entering or leaving full screen does to the capture of the mouse
+enum class FullScreenCapture
+{
+    Keep,
+    Capture,
+    Free,
+    Unlock // Release only the pointer region lock
+};
+
+// Full screen captures. Leaving it only frees what would trap the pointer: the capture in game (relative) mouse mode,
+// or else a pointer region lock. In remote desktop mouse mode, the pointer can leave the window while captured.
+FullScreenCapture captureAfterFullScreenChange(bool fullScreen, bool gameMouse, bool captured, bool locked);
+
 // Fingers on the touchpads of one controller
 class TouchGate
 {
