@@ -4,6 +4,7 @@
 #include <QBuffer>
 #include <QDirIterator>
 #include <QImageWriter>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -18,6 +19,27 @@ void makeFile(const QString& path)
     QFile file(path);
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("x");
+}
+
+// A link to a folder. On Windows it is a junction, which needs no special rights.
+bool linkFolder(const QString& target, const QString& link)
+{
+#ifdef Q_OS_WIN
+    return QProcess::execute("cmd.exe", { "/d", "/c", "mklink", "/J", QDir::toNativeSeparators(link),
+                                          QDir::toNativeSeparators(target) }) == 0;
+#else
+    return QFile::link(target, link);
+#endif
+}
+
+// Removes only the link, never what it points to
+bool unlinkFolder(const QString& link)
+{
+#ifdef Q_OS_WIN
+    return QDir().rmdir(link);
+#else
+    return QFile::remove(link);
+#endif
 }
 
 QStringList listing(const QString& path)
@@ -165,31 +187,39 @@ private slots:
         QCOMPARE(listing(m_Temp->path()), before);
     }
 
+    void removeDoesNotFollowLink_data()
+    {
+        QTest::addColumn<QString>("target");
+
+        QTest::newRow("outside the cache folder") << "a/victim";
+        // Only the check for a link stops this one: the target is directly inside the cache folder
+        QTest::newRow("another host") << "a/b/boxart/" + OTHER_HOST;
+    }
+
     void removeDoesNotFollowLink()
     {
-#ifdef Q_OS_WIN
-        QSKIP("QFile::link() makes a shortcut on Windows, not a link");
-#else
-        QVERIFY(QFile::link(at("a/victim"), m_Root + "/abcd"));
+        QFETCH(QString, target);
+        const QString link = m_Root + "/abcd";
+        QVERIFY(linkFolder(at(target), link));
+        // Control: the link leads to the target
+        QCOMPARE(listing(link).size(), listing(at(target)).size());
+        QVERIFY(!listing(link).isEmpty());
         const QStringList before = listing(m_Temp->path());
 
         BoxArtFolder::remove(m_Root, "abcd");
         QCOMPARE(listing(m_Temp->path()), before);
-        QVERIFY(QFile::exists(at("a/victim/keep")));
-#endif
+        QVERIFY(unlinkFolder(link));
     }
 
     void removeWorksWhenCacheFolderIsReachedThroughLink()
     {
-#ifdef Q_OS_WIN
-        QSKIP("QFile::link() makes a shortcut on Windows, not a link");
-#else
-        QVERIFY(QFile::link(m_Root, at("linked")));
+        const QString link = at("linked");
+        QVERIFY(linkFolder(m_Root, link));
 
-        BoxArtFolder::remove(at("linked"), HOST);
+        BoxArtFolder::remove(link, HOST);
         QVERIFY(!QFile::exists(m_Root + "/" + HOST));
         QVERIFY(QFile::exists(m_Root + "/" + OTHER_HOST + "/1.png"));
-#endif
+        QVERIFY(unlinkFolder(link));
     }
 
     void bitmapIsDecoded()
