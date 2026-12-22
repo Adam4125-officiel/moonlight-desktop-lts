@@ -8,6 +8,7 @@ struct HostKeys
     const char* label;
     QVector<short> modifiers; // Windows key codes, in the order in which they go down
     short key;
+    bool hasDigit = true; // In the menu. Not for what a slip must not press.
 };
 
 // One call of LiSendKeyboardEvent2()

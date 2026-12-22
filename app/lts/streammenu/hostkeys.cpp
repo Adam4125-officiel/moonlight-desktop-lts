@@ -47,7 +47,7 @@ const QVector<HostKeys>& hostKeysForMenu()
 {
     static const QVector<HostKeys> list = {
         { "Esc", {}, KEY_ESCAPE },
-        { "Alt+F4", { KEY_LEFT_ALT }, KEY_F4 },
+        { "Alt+F4", { KEY_LEFT_ALT }, KEY_F4, false },
         { "Alt+Enter", { KEY_LEFT_ALT }, KEY_ENTER },
         { "Windows key", {}, KEY_LEFT_WINDOWS },
         { "Win+D (desktop)", { KEY_LEFT_WINDOWS }, KEY_D },

@@ -209,7 +209,7 @@ bool SdlInputHandler::handleMenuKey(const SDL_KeyboardEvent* event)
     const bool staysHere = m_KeyGate.handleKey(event->keysym.scancode, pressed);
 
     if (pressed && m_StreamMenu.isOpen()) {
-        if (const auto key = StreamMenuModel::inputForKey(event->keysym.scancode)) {
+        if (const auto key = StreamMenuModel::inputForKey(event->keysym.scancode, event->keysym.mod & KMOD_NUM)) {
             handleStreamMenuInput(key->input, key->digit);
         }
     }

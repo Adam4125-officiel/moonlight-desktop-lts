@@ -98,17 +98,36 @@ private:
 private slots:
     void keysForInput()
     {
-        QCOMPARE(int(Model::inputForKey(SDL_SCANCODE_RETURN)->input), int(Input::Select));
-        QCOMPARE(int(Model::inputForKey(SDL_SCANCODE_ESCAPE)->input), int(Input::Back));
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_1)->digit, 1);
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_9)->digit, 9);
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_0)->digit, 0);
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_1)->digit, 1);
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_9)->digit, 9);
-        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_0)->digit, 0);
+        QCOMPARE(int(Model::inputForKey(SDL_SCANCODE_RETURN, true)->input), int(Input::Select));
+        QCOMPARE(int(Model::inputForKey(SDL_SCANCODE_ESCAPE, true)->input), int(Input::Back));
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_1, true)->digit, 1);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_9, true)->digit, 9);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_0, true)->digit, 0);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_1, true)->digit, 1);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_9, true)->digit, 9);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_KP_0, true)->digit, 0);
         for (SDL_Scancode key : { SDL_SCANCODE_O, SDL_SCANCODE_R, SDL_SCANCODE_LCTRL, SDL_SCANCODE_SPACE }) {
-            QVERIFY(!Model::inputForKey(key));
+            QVERIFY(!Model::inputForKey(key, true));
         }
+    }
+
+    void keypadWithoutNumLock()
+    {
+        const auto input = [](SDL_Scancode key) { return int(Model::inputForKey(key, false)->input); };
+        QCOMPARE(input(SDL_SCANCODE_KP_8), int(Input::Up));
+        QCOMPARE(input(SDL_SCANCODE_KP_2), int(Input::Down));
+        QCOMPARE(input(SDL_SCANCODE_KP_4), int(Input::PreviousPage));
+        QCOMPARE(input(SDL_SCANCODE_KP_6), int(Input::NextPage));
+        QCOMPARE(input(SDL_SCANCODE_KP_9), int(Input::PreviousPage));
+        QCOMPARE(input(SDL_SCANCODE_KP_3), int(Input::NextPage));
+        QCOMPARE(input(SDL_SCANCODE_KP_ENTER), int(Input::Select));
+        for (SDL_Scancode key : { SDL_SCANCODE_KP_0, SDL_SCANCODE_KP_1, SDL_SCANCODE_KP_5, SDL_SCANCODE_KP_7 }) {
+            QVERIFY(!Model::inputForKey(key, false));
+        }
+
+        // The other digits don't depend on it
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_8, false)->digit, 8);
+        QCOMPARE(Model::inputForKey(SDL_SCANCODE_0, false)->digit, 0);
     }
 
     void closedDoesNothing()
@@ -208,16 +227,23 @@ private slots:
 
     void sendKeysValues()
     {
+        int digit = 0;
         for (int i = 0; i < hostKeysForMenu().size(); i++) {
+            const HostKeys& keys = hostKeysForMenu().at(i);
+            const QString label = QString::fromLatin1(keys.label);
             Model model;
             model.open(fullConfig());
             pick(model, QStringLiteral("Send keys"));
-            const auto result = model.handleInput(Input::Digit, i + 1);
+
+            // Alt+F4 could close a game, so a slip must not press it
+            QCOMPARE(keys.hasDigit, label != QStringLiteral("Alt+F4"));
+            const auto result = keys.hasDigit ? model.handleInput(Input::Digit, ++digit) : pick(model, label);
             QVERIFY(result.closed);
             QCOMPARE(int(result.action), int(MenuAction::SendKeys));
             QCOMPARE(result.value, i);
-            QCOMPARE(result.label, QString::fromLatin1(hostKeysForMenu().at(i).label));
+            QCOMPARE(result.label, label);
         }
+        QCOMPARE(digit, int(hostKeysForMenu().size()) - 1);
     }
 
     void quitAsks()

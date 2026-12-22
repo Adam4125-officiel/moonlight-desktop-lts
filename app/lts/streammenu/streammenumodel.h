@@ -116,7 +116,7 @@ public:
     };
 
     // The keys are matched by position, because the top row has no digits on some layouts (AZERTY)
-    static std::optional<KeyInput> inputForKey(SDL_Scancode key);
+    static std::optional<KeyInput> inputForKey(SDL_Scancode key, bool numLock);
 
     // Starting on another page than Main leaves out the way back to it. If the page needs a list, it is loading.
     void open(const StreamMenuConfig& config, Page page = Page::Main);

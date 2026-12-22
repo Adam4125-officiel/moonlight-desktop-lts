@@ -20,8 +20,39 @@ constexpr int MAX_DIGITS = 10;
 
 }
 
-std::optional<StreamMenuModel::KeyInput> StreamMenuModel::inputForKey(SDL_Scancode key)
+std::optional<StreamMenuModel::KeyInput> StreamMenuModel::inputForKey(SDL_Scancode key, bool numLock)
 {
+    if (!numLock) {
+        // What is printed below the digits
+        switch (key) {
+        case SDL_SCANCODE_KP_8:
+            key = SDL_SCANCODE_UP;
+            break;
+        case SDL_SCANCODE_KP_2:
+            key = SDL_SCANCODE_DOWN;
+            break;
+        case SDL_SCANCODE_KP_4:
+            key = SDL_SCANCODE_LEFT;
+            break;
+        case SDL_SCANCODE_KP_6:
+            key = SDL_SCANCODE_RIGHT;
+            break;
+        case SDL_SCANCODE_KP_9:
+            key = SDL_SCANCODE_PAGEUP;
+            break;
+        case SDL_SCANCODE_KP_3:
+            key = SDL_SCANCODE_PAGEDOWN;
+            break;
+        case SDL_SCANCODE_KP_0:
+        case SDL_SCANCODE_KP_1:
+        case SDL_SCANCODE_KP_5:
+        case SDL_SCANCODE_KP_7:
+            return std::nullopt;
+        default:
+            break;
+        }
+    }
+
     // SDL has 0 after 9 in both blocks
     if (key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_9) {
         return KeyInput { Input::Digit, key - SDL_SCANCODE_1 + 1 };
@@ -155,7 +186,8 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::keyEntries() const
 {
     QVector<Entry> entries;
     for (int i = 0; i < hostKeysForMenu().size(); i++) {
-        entries.append({ MenuAction::SendKeys, QString::fromLatin1(hostKeysForMenu().at(i).label), QString(), i });
+        entries.append({ MenuAction::SendKeys, QString::fromLatin1(hostKeysForMenu().at(i).label), QString(), i,
+                         hostKeysForMenu().at(i).hasDigit });
     }
     return entries;
 }
