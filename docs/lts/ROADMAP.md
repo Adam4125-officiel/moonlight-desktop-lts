@@ -27,14 +27,15 @@ confirmed it works.
 | Branch | What | Merge |
 |---|---|---|
 | `feat/updater-core` | Updater step 1: versions, signature, download, signing script | before rc.1, after review |
-| `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor | after rc.1 |
+| `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
+| `feat/server-commands` | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours | after PR #5 |
 | `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing | after rc.1, after review |
 | `feat/clipboard-sync` | Step 4: clipboard core, new files only | after rc.1 |
 
 Merged in the protocol library, not used here yet: `LiSendExecServerCmd()` (`a43288b2`).
 
-Not started: updater integration and its review, server command UI (needs detection, then switch the submodule), clipboard
-integration, wiki.
+Not started: updater integration and its review, clipboard integration
+(`FEATURE-clipboard.md`), wiki, running the unit tests in `tests/lts/` in CI.
 
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
