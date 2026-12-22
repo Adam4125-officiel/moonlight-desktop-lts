@@ -1,10 +1,11 @@
 # Signed updater
 
-Status: core finished 2026-12-22 (tested on Linux), integration in progress.
+Status: implemented and reviewed (PR #12). CI starts the real app and updates it while it runs. Still unproven: the sign and
+publish jobs, a real administrator prompt, and an update started from inside the app.
 
 ## Behavior
 
-- One check per app start, over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
+- One check per app start, and one per week while the app stays open (never during a stream; one day after a failed check), over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
 - A newer version shows upstream's update button in the toolbar. Nothing is downloaded or installed until the user
   clicks it and confirms. Nothing pops up by itself, so a stream is never interrupted.
 - After confirmation: download with progress and cancel, verify, Windows asks for administrator rights, Moonlight closes,
@@ -30,12 +31,14 @@ Status: core finished 2026-12-22 (tested on Linux), integration in progress.
   channel=<stable|rc>
   ```
 
-- The signature file is 128 lowercase hex characters and `\n`. Same scheme as apollo-lts, but other keys and another
+- The signature file has 1 to 4 lines, each 128 lowercase hex characters and `\n`. One valid signature by a trusted key is
+  enough. Same scheme as apollo-lts, but other keys and another
   prefix, so a file signed for one project never passes in the other.
 - The app computes the hash itself, takes the version from the strictly parsed tag, and derives the channel from the
   version. GitHub's pre-release flag, file names, release text and `SHA256SUMS.txt` are not trusted.
 - Two embedded public keys: primary (CI, `release` environment, owner approval) and recovery (offline, owner only).
-  Either is accepted. An empty or malformed key is never accepted, and tag builds fail while a key is missing.
+  Either is accepted. An empty, malformed or weak key is never accepted. Both keys come with a proof that the owner
+  holds the private half (`scripts/lts/keys/`); builds fail if a proof is wrong, and tag builds fail while a key is missing.
 
 ## Rules for the implementation
 
@@ -61,6 +64,7 @@ Status: core finished 2026-12-22 (tested on Linux), integration in progress.
 - No Authenticode signature: Windows shows "unknown publisher" in the administrator prompt.
 - Networks that need a proxy can't update: Moonlight disables proxies.
 - The recovery key only works while a valid primary key is embedded.
+- Smart App Control may block the unsigned installer.
 - No automatic rollback. The installer refuses downgrades (exit code 1638), so going back means uninstalling first.
 
 ## Release assets (frozen at `v1.0.0-rc.1`)
@@ -84,3 +88,20 @@ becomes a pre-release).
    `/passive /norestart`; same folder, new file version, one uninstall entry, settings kept, official Moonlight
    unchanged, and rc.1 over rc.2 refused. **Passed 2026-12-22** (`scripts/lts/test-upgrade.ps1`). The app data folder
    (caches only) doesn't survive an update.
+
+## Keys
+
+**First setup.** The owner runs `scripts/lts/setup-keys.sh` on their own PC and sends only `public-keys.txt`. Then
+`scripts/lts/release.sh import-keys public-keys.txt`, and commit `updatepubkeys.h` and `scripts/lts/keys/`.
+
+**Replacing the primary key** (lost, stolen or retired):
+
+1. Owner: `setup-keys.sh NEWFOLDER --only primary`, then replace the secret `UPDATE_SIGNING_KEY`.
+2. `release.sh import-keys FILE --rotate`, commit, release. `publish` leaves the release as a draft, because older versions
+   trust only the old keys.
+3. Owner, for this **and every later release**, on the draft's installer and `.sig`:
+   `sign-release.sh sign --append --key recovery-private.pem --installer X.exe --version V --out X.exe.sig`
+4. `gh release upload vV X.exe.sig --clobber`, download all assets to DIR, run `release.sh check-files DIR V --signed` and
+   `release.sh check-old-versions DIR V`, then `gh release edit vV --draft=false`.
+
+If both keys are lost, everyone has to install one version by hand.

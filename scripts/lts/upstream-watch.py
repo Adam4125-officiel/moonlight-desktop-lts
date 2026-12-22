@@ -164,7 +164,7 @@ def deps_findings(git_dir, warnings):
                 f"- Release: {LINKS}/moonlight-qt-deps/releases/tag/{tag}",
                 f"- Published: {date_of(release.get('published_at'))}",
                 "",
-                "- [ ] Update `$Tag` in `setup-deps.ps1`, or record why not",
+                "- [ ] Update `$Tag` and `$LtsHashes` in `setup-deps.ps1`, or record why not",
             ]))
     if skipped:
         warnings.append(f"{skipped} moonlight-qt-deps release tag(s) don't look like a version; ignored")

@@ -259,6 +259,29 @@ HEADERS += \
     streaming/video/overlaymanager.h \
     backend/systemproperties.h
 
+# moonlight-lts: signed updater
+SOURCES += \
+    lts/updater/ltsupdater.cpp \
+    lts/updater/updatedownloader.cpp \
+    lts/updater/updatefolder.cpp \
+    lts/updater/updaterelease.cpp \
+    lts/updater/updatesignature.cpp \
+    lts/updater/updateversion.cpp
+HEADERS += \
+    lts/updater/ltsupdater.h \
+    lts/updater/updatedownloader.h \
+    lts/updater/updatefolder.h \
+    lts/updater/updatelauncher.h \
+    lts/updater/updatepubkeys.h \
+    lts/updater/updaterelease.h \
+    lts/updater/updatesignature.h \
+    lts/updater/updateversion.h
+RESOURCES += gui/ltsupdater.qrc
+win32 {
+    SOURCES += lts/updater/updatelauncher_win.cpp
+    LIBS += advapi32.lib shell32.lib
+}
+
 # Platform-specific renderers and decoders
 ffmpeg {
     message(FFmpeg decoder selected)
