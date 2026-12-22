@@ -46,9 +46,13 @@ CenteredGridView {
 
     function pairingComplete(error)
     {
-        // moonlight-lts: one-time-PIN pairing has its own dialog
-        if (otpPairDialog.pairingInProgress) {
-            otpPairDialog.pairingComplete(error)
+        // moonlight-lts: one-time-PIN pairing has its own dialog. An error that arrives after it was closed is shown here.
+        if (otpPairDialog.resultPending) {
+            if (!otpPairDialog.pairingComplete(error) && error !== undefined) {
+                errorDialog.text = error
+                errorDialog.helpText = ""
+                errorDialog.open()
+            }
             return
         }
 
@@ -343,6 +347,10 @@ CenteredGridView {
     OtpPairDialog {
         id: otpPairDialog
         computerModel: pcGrid.computerModel
+
+        // A normal pairing replaces a one-time-PIN attempt that still runs
+        property bool normalPairingInProgress: pairDialog.pairingInProgress
+        onNormalPairingInProgressChanged: if (normalPairingInProgress) forgetResult()
     }
 
     NavigableMessageDialog {
@@ -355,6 +363,10 @@ CenteredGridView {
 
         onAccepted: {
             computerModel.deleteComputer(pcUuid)
+            // moonlight-lts: no pairing result follows for a deleted PC
+            if (otpPairDialog.pendingUuid === pcUuid) {
+                otpPairDialog.forgetResult()
+            }
         }
     }
 
