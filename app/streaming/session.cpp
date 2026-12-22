@@ -1,4 +1,5 @@
 #include "session.h"
+#include "lts/metered/meterednetwork.h" // moonlight-lts:
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -710,6 +711,15 @@ bool Session::initialize(QQuickWindow* qtWindow)
 
     m_StreamConfig.fps = m_Preferences->fps;
     m_StreamConfig.bitrate = m_Preferences->bitrateKbps;
+
+    // moonlight-lts: look at the network now, on the GUI thread; startConnectionAsync() applies the result
+    if (m_Preferences->lowBitrateMode == StreamingPreferences::LBM_ON_METERED && !m_Preferences->bitrateFromCommandLine) {
+        m_LtsNetworkMetered = LtsMetered::isNetworkMetered();
+        if (LtsMetered::shouldTellUser(m_Preferences->bitrateKbps, m_Preferences->lowBitrateKbps,
+                                       m_Preferences->lowBitrateMode, m_LtsNetworkMetered, false)) {
+            m_LtsBitrateNotice = tr("Metered connection: using your lower video bitrate.");
+        }
+    }
 
 #ifndef STEAM_LINK
     // Opt-in to all encryption features if we detect that the platform
@@ -1790,6 +1800,15 @@ bool Session::startConnectionAsync()
                                                                          m_StreamConfig.height,
                                                                          m_StreamConfig.fps,
                                                                          false);
+    }
+
+    // moonlight-lts: "Lower bitrate", after the adjustments above so it starts from the real normal bitrate
+    int ltsBitrate = LtsMetered::chooseBitrate(m_StreamConfig.bitrate, m_Preferences->lowBitrateKbps,
+                                               m_Preferences->lowBitrateMode, m_LtsNetworkMetered,
+                                               m_Preferences->bitrateFromCommandLine);
+    if (ltsBitrate != m_StreamConfig.bitrate) {
+        qInfo() << "Lowered video bitrate:" << ltsBitrate << "kbps";
+        m_StreamConfig.bitrate = ltsBitrate;
     }
 
     int err = LiStartConnection(&hostInfo, &m_StreamConfig, &k_ConnCallbacks,
