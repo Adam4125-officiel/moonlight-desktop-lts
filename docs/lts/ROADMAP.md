@@ -5,8 +5,8 @@ Keep this accurate enough for a cold restart.
 | Step | Goal | Status |
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
-| 2 | Own identity, green Windows build, installs next to official Moonlight | next |
-| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | |
+| 2 | Own identity, green Windows build, installs next to official Moonlight | PR #1, waiting for CI |
+| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | core in progress on `feat/updater-core`; design and split in `FEATURE-updater.md` |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | |
@@ -26,6 +26,14 @@ confirmed it works.
 
 Check each one before tagging: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
 product and firewall rule names, version mapping, release asset names, signature message prefix, public keys.
+
+## Blocks `v1.0.0-rc.1`
+
+- Updates keep a custom install folder.
+- The upgrade test in `FEATURE-updater.md` passes.
+- The owner's signing setup (below).
+
+While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
 
 ## Needs the owner
 
