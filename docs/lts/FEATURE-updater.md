@@ -74,7 +74,7 @@ publish jobs, a real administrator prompt, and an update started from inside the
 
 ## Pipeline
 
-Tag → build and coexistence test (no secrets) → `sign` (environment `release`, waits for the owner; refuses unless the
+Tag → build, coexistence and upgrade tests (no secrets) → `sign` (environment `release`, waits for the owner; refuses unless the
 key matches the embedded primary key; executes nothing from the artifact) → `publish` (verifies the signature again; `-rc.N`
 becomes a pre-release).
 
