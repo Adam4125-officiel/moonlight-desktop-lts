@@ -2366,6 +2366,9 @@ void Session::exec()
                         updateOptimalWindowDisplayMode();
                     }
 
+                    // moonlight-lts: the menu's font size depends on the window's
+                    m_InputHandler->streamMenu().redraw();
+
                     break;
                 }
             }
