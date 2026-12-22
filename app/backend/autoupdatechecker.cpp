@@ -9,6 +9,8 @@
 
 #include <utility>
 
+#include "streaming/session.h" // moonlight-lts
+
 AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
     QObject(parent)
 {
@@ -29,6 +31,12 @@ AutoUpdateChecker::AutoUpdateChecker(QObject *parent) :
 
     // Should at least have a 1.0-style version number
     Q_ASSERT(m_CurrentVersion.segmentCount() > 1);
+
+    // moonlight-lts: found updates show upstream's toolbar button
+    m_Updater = new LtsUpdater(currentVersion, [] { return Session::get() != nullptr; }, this);
+    connect(m_Updater, &LtsUpdater::updateAvailable, this, [this](const QString& version, const QUrl& releasePage) {
+        emit onUpdateAvailable(version, releasePage.toString());
+    });
 }
 
 void AutoUpdateChecker::start()
@@ -39,7 +47,7 @@ void AutoUpdateChecker::start()
     }
 
 // moonlight-lts: no Q_OS_WIN32 here. Upstream's manifest would offer official Moonlight 6.x over our 1.x, so this
-// request must not exist in our builds. A signed updater replaces it later.
+// request must not exist in our builds. LtsUpdater replaces it.
 #if defined(Q_OS_DARWIN) || defined(STEAM_LINK) || defined(APP_IMAGE) // Only run update checker on platforms without auto-update
 #if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0) && QT_VERSION < QT_VERSION_CHECK(5, 15, 1) && !defined(QT_NO_BEARERMANAGEMENT)
     // HACK: Set network accessibility to work around QTBUG-80947 (introduced in Qt 5.14.0 and fixed in Qt 5.15.1)
@@ -58,6 +66,8 @@ void AutoUpdateChecker::start()
     request.setAttribute(QNetworkRequest::HTTP2AllowedAttribute, true);
 #endif
     m_Nam->get(request);
+#elif defined(Q_OS_WIN32) // moonlight-lts
+    m_Updater->check();
 #endif
 }
 

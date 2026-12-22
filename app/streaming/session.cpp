@@ -1995,7 +1995,8 @@ void Session::exec()
 #ifdef Q_OS_DARWIN
     std::string windowName = QString(m_Computer->name).toStdString();
 #else
-    std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
+    // moonlight-lts: tell our stream window apart from official Moonlight's
+    std::string windowName = QString(m_Computer->name + " - Moonlight Desktop LTS").toStdString();
 #endif
 
     m_Window = SDL_CreateWindow(windowName.c_str(),
