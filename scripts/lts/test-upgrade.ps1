@@ -1,5 +1,5 @@
-# Updates an older build of ours, installed into a custom folder, to a newer one the way the updater does, and checks
-# that the folder and settings are kept, that going back is refused, and that official Moonlight never changes.
+# Updates an older build of ours, installed into a custom folder, to a newer one the way the updater does, while the old
+# app is still running, and checks that the update is complete, that the folder and settings are kept, that going back is refused, and that official Moonlight never changes.
 # OLD is normally the last published release. Versions are Windows versions (see msi-version.ps1), e.g. 1.0.1.
 # Only for a throwaway CI runner, see installer-test-helpers.ps1.
 param(
@@ -47,14 +47,16 @@ Assert (-not (Test-Path -LiteralPath $default.InstallDir)) "nothing in $($defaul
 $entryCount = @(Get-UninstallEntries $ours.Name).Count
 $ruleCount = @(Get-FirewallRules $ours.Name).Count
 
+# The app creates its identity (certificate, key) at the first start. It stays open during the update.
+$window = Start-OurApp $ours 'old-app'
+Start-Sleep -Seconds 3
+
 # Settings like a paired host, in the shapes QSettings writes
 $settingsKey = Join-Path $ours.RegistryKey 'Moonlight'
 $hostKey = Join-Path $settingsKey 'hosts\1'
+Assert ("$((Get-Item -LiteralPath $settingsKey).GetValue('certificate'))" -ne '') 'the app created its identity'
 New-Item -Path $hostKey -Force | Out-Null
 $bytes = [byte[]](0..255)
-New-ItemProperty -LiteralPath $settingsKey -Name 'certificate' -Value $bytes -PropertyType Binary | Out-Null
-New-ItemProperty -LiteralPath $settingsKey -Name 'key' -Value $bytes -PropertyType Binary | Out-Null
-New-ItemProperty -LiteralPath $settingsKey -Name 'uniqueid' -Value '0123456789ABCDEF' -PropertyType String | Out-Null
 New-ItemProperty -LiteralPath (Split-Path $hostKey) -Name 'size' -Value 1 -PropertyType DWord | Out-Null
 New-ItemProperty -LiteralPath $hostKey -Name 'hostname' -Value 'TEST-HOST' -PropertyType String | Out-Null
 New-ItemProperty -LiteralPath $hostKey -Name 'uuid' -Value '00000000-0000-0000-0000-000000000001' -PropertyType String | Out-Null
@@ -66,8 +68,32 @@ $appDataFile = Join-Path $ours.AppData 'Moonlight\cache\lts-sentinel.txt'
 New-Item -ItemType Directory -Force -Path (Split-Path $appDataFile) | Out-Null
 Set-Content -LiteralPath $appDataFile -Value 'our app data'
 
-# 3. Update to NEW with the updater's arguments: no folder
-Invoke-Setup $NewInstaller @('/passive') 'new-update'
+# 3. Update to NEW with the updater's arguments: no folder. The updater starts the installer and then quits, which can
+# take half a minute, so the old files are in use in two ways:
+# - A window that doesn't close by itself. Windows Installer has to close it.
+# - A process without a window, like the app while it quits. Nothing can ask it to close, so the installer has to wait.
+#   This one looks for a host that doesn't exist and ends after 30 seconds. It is no child of this script, because
+#   they would share a console, and closing that would also end the runner.
+$pending = Get-PendingRenames
+$created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create `
+    -Arguments @{ CommandLine = "`"$($ours.Exe)`" list 192.0.2.2" }
+Assert ($created.ReturnValue -eq 0) 'the app without a window was started'
+$windowless = Get-Process -Id $created.ProcessId
+$null = $windowless.Handle
+
+$started = Get-Date
+$code = Start-Setup $NewInstaller @('/passive') 'new-update'
+$ended = Get-Date
+# Not 3010, which asks for a restart
+Assert ($code -eq 0) "the update ended with $code after $([int]($ended - $started).TotalSeconds) s"
+foreach ($process in $window, $windowless) {
+    Assert ($process.HasExited) "process $($process.Id) of the old version is gone"
+    Assert ($process.ExitTime -gt $started.AddSeconds(1) -and $process.ExitTime -lt $ended) `
+        "it ran during the update, for $([int]($process.ExitTime - $started).TotalSeconds) s"
+}
+$left = @(Get-PendingRenames | Where-Object { $pending -notcontains $_ -and $_ -match 'Moonlight|Config\.Msi' })
+Assert ($left.Count -eq 0) "nothing is left to do at the next restart $($left -join ', ')"
+Assert-AppLog 'old-app'
 Assert-Installed $ours
 Assert-InstallRecord $customDir
 Assert-OurVersion $ours $NewVersion
@@ -90,6 +116,10 @@ Write-Host $note
 if ($env:GITHUB_STEP_SUMMARY) {
     Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $note
 }
+# The updated app works
+$app = Start-OurApp $ours 'new-app'
+Stop-OurApp $app 'new-app'
+
 # The uninstall must have something to remove
 New-Item -ItemType Directory -Force -Path (Split-Path $appDataFile) | Out-Null
 Set-Content -LiteralPath $appDataFile -Value 'our app data'

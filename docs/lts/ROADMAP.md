@@ -6,7 +6,7 @@ Keep this accurate enough for a cold restart.
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
 | 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1). App never launched by a human yet |
-| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | core in progress on `feat/updater-core`; design and split in `FEATURE-updater.md` |
+| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone**) | done: `v1.0.0-rc.1` published 2026-12-22, signature verified independently. Owner test pending (`TESTING.md`) |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | done (2026-12-22, PR #3) |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | |
@@ -26,30 +26,28 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/updater-core` | Updater step 1: versions, signature, download, signing script | before rc.1, after review |
-| `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor | after rc.1 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing | after rc.1, after review |
-| `feat/clipboard-sync` | Step 4: clipboard core, new files only | after rc.1 |
+| `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
+| `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
+| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
+| `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
-Merged in the protocol library, not used here yet: `LiSendExecServerCmd()` (`a43288b2`).
+The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (`run-unit-tests.bat` runs the updater's).
 
-Not started: updater integration and its review, server command UI (needs detection, then switch the submodule), clipboard
-integration, wiki.
+## Frozen since the first public build (`v1.0.0-rc.1`)
 
-## Frozen at the first public build (`v1.0.0-rc.1`)
-
-Check each one before tagging: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
-product and firewall rule names, version mapping, release asset names, signature message prefix, public keys, log file prefix `MoonlightLTS-`,
+Never change these: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
+product and firewall rule names, version mapping, release asset names, signature message prefix, `.sig` format (1 to 4 lines), public keys, repository and account name (the updater refuses
+GitHub's rename redirects), log file prefix `MoonlightLTS-`,
 install folder record (`FEATURE-updater.md`).
 
-## Blocks `v1.0.0-rc.1`
+## Next
 
-- Updater core, integration and review.
-- The owner's signing setup (below).
-
-While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
+1. Owner tests rc.1 (`TESTING.md`).
+2. Fixes from that test, then merge the step 4 branches in the order of the table above, clipboard sync only after its review.
+3. `v1.0.0-rc.2`, which also proves updating from inside the app (`TESTING.md`, U1 to U4). Run `test-upgrade.ps1` with rc.1 as the old
+   version first.
+4. Publish the wiki pages for the Apollo features.
 
 ## Needs the owner
 
-- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery), `release` environment, first wiki page.
 - Real streaming tests on Windows.

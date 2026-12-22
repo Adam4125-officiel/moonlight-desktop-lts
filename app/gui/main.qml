@@ -322,8 +322,7 @@ ApplicationWindow {
 
             NavigableToolButton {
                 id: discordButton
-                visible: SystemProperties.hasBrowser &&
-                         stackView.currentItem instanceof SettingsView
+                visible: false // moonlight-lts: that server is for official Moonlight
 
                 iconSource: "qrc:/res/discord.svg"
 
@@ -383,6 +382,12 @@ ApplicationWindow {
                 visible: false
 
                 onClicked: {
+                    // moonlight-lts: copies that can't update themselves open our release page below
+                    if (AutoUpdateChecker.updater.canInstall) {
+                        ltsUpdateDialog.open()
+                        return
+                    }
+
                     if (SystemProperties.hasBrowser) {
                         Qt.openUrlExternally(browserUrl);
                     }
@@ -397,7 +402,10 @@ ApplicationWindow {
 
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
-                    AutoUpdateChecker.start()
+                    // moonlight-lts: command line launches have no toolbar to show an update in
+                    if (isGuiLaunch) {
+                        AutoUpdateChecker.start()
+                    }
                 }
 
                 Keys.onDownPressed: {
@@ -424,7 +432,7 @@ ApplicationWindow {
                 }
 
                 // TODO need to make sure browser is brought to foreground.
-                onClicked: Qt.openUrlExternally("https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide");
+                onClicked: Qt.openUrlExternally("https://github.com/Adam4125-officiel/moonlight-desktop-lts/wiki"); // moonlight-lts: our wiki
 
                 Keys.onDownPressed: {
                     stackView.currentItem.forceActiveFocus(Qt.TabFocus)
@@ -532,6 +540,11 @@ ApplicationWindow {
             // start streaming, so fake it by wiping out the text each time.
             text = ""
         }
+    }
+
+    // moonlight-lts: installs the update that updateButton announces
+    LtsUpdateDialog {
+        id: ltsUpdateDialog
     }
 
     NavigableDialog {

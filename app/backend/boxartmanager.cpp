@@ -1,5 +1,6 @@
 #include "boxartmanager.h"
 #include "../path.h"
+#include "lts/boxart/boxartfolder.h" // moonlight-lts:
 
 #include <QDir>
 #include <QFile>
@@ -29,7 +30,7 @@ BoxArtManager::BoxArtManager(QObject *parent) :
 QString
 BoxArtManager::getFilePathForBoxArt(QSharedPointer<NvComputer> computer, int appId) const
 {
-    return QDir(QDir(m_BoxArtDir).filePath(computer->uuid)).filePath(QString::number(appId) + ".png");
+    return QDir(QDir(m_BoxArtDir).filePath(BoxArtFolder::name(computer->uuid))).filePath(QString::number(appId) + ".png"); // moonlight-lts:
 }
 
 class NetworkBoxArtLoadTask : public QObject, public QRunnable
@@ -97,12 +98,8 @@ QUrl BoxArtManager::loadBoxArt(QSharedPointer<NvComputer> computer, NvApp& app)
 void BoxArtManager::deleteBoxArt(QSharedPointer<NvComputer> computer)
 {
     QWriteLocker lock(&s_CacheLock);
-    QDir dir(Path::getBoxArtCacheDir());
-
     // Delete everything in this computer's box art directory
-    if (dir.cd(computer->uuid)) {
-        dir.removeRecursively();
-    }
+    BoxArtFolder::remove(Path::getBoxArtCacheDir(), computer->uuid); // moonlight-lts:
 }
 
 void BoxArtManager::handleBoxArtLoadComplete(QSharedPointer<NvComputer> computer, NvApp app, QUrl image)
@@ -135,7 +132,8 @@ QUrl BoxArtManager::loadBoxArtFromNetwork(QSharedPointer<NvComputer> computer, i
         }
 
         QDir boxArtDir(m_BoxArtDir);
-        if (!boxArtDir.mkpath(computer->uuid) && !QDir(boxArtDir.filePath(computer->uuid)).exists()) {
+        const QString folder = BoxArtFolder::name(computer->uuid); // moonlight-lts:
+        if (!boxArtDir.mkpath(folder) && !QDir(boxArtDir.filePath(folder)).exists()) {
             return QUrl();
         }
 

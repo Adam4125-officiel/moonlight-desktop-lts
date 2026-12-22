@@ -268,3 +268,60 @@ function Install-Official($official) {
     Set-Content -LiteralPath (Join-Path $LogDir 'official-baseline.txt') -Value $snapshot
     return $snapshot
 }
+
+# Files that Windows replaces or deletes at the next restart
+function Get-PendingRenames {
+    $key = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager'
+    return @($key.GetValue('PendingFileRenameOperations', @()) | Where-Object { $_ })
+}
+
+# Starts the installed app and waits until its window is open and the first update check is done. Returns the process.
+function Start-OurApp($product, [string]$logName) {
+    $log = Join-Path $LogDir "$logName.txt"
+    Write-Host "Starting $($product.Exe)"
+    # The app writes its log to stderr if that is redirected
+    $process = Start-Process -FilePath $product.Exe -PassThru -RedirectStandardError $log
+    # See Start-Setup
+    $null = $process.Handle
+
+    # The check starts when main.qml is complete. GitHub limits requests per address, and runners share theirs, so its
+    # refusal is fine. A failure without an HTTP status is not: a file for HTTPS could be missing from the package.
+    $checkDone = 'Update check: |Update available: |Update check failed: '
+    $deadline = (Get-Date).AddSeconds(120)
+    do {
+        Start-Sleep -Milliseconds 500
+        $process.Refresh()
+        $text = "$(Get-Content -LiteralPath $log -Raw)"
+        $ready = $text -cmatch $checkDone -and $process.MainWindowHandle -ne 0
+    } while (-not $ready -and -not $process.HasExited -and (Get-Date) -lt $deadline)
+
+    Write-Host "::group::$logName"
+    Write-Host $text
+    Write-Host '::endgroup::'
+    Assert (-not $process.HasExited) "$logName is running"
+    Assert ($text -cmatch $checkDone) "$logName checked for updates"
+    Assert ($text -cnotmatch 'Update check failed: (?!HTTP status )') "$logName reached GitHub"
+    Assert ($process.MainWindowTitle -ceq $product.Name) "$logName has the window '$($process.MainWindowTitle)'"
+    return $process
+}
+
+# Closes the app that Start-OurApp started, and checks the log of the whole run
+function Stop-OurApp($process, [string]$logName) {
+    # Some things are loaded after the window
+    Start-Sleep -Seconds 3
+    Assert ($process.CloseMainWindow()) "$logName was asked to close"
+    Assert ($process.WaitForExit(60 * 1000)) "$logName closed"
+    Assert ($process.ExitCode -eq 0) "$logName ended with $($process.ExitCode)"
+    Assert-AppLog $logName
+}
+
+function Assert-AppLog([string]$logName) {
+    # Everything that Qt says about our QML files, except for a harmless warning about two shortcuts of upstream
+    $errors = @(Get-Content -LiteralPath (Join-Path $LogDir "$logName.txt") | Where-Object {
+        $_ -cmatch ' - Qt (Warning|Critical|Fatal): .*(qrc:/|QML|QQml)' -and
+        $_ -cnotmatch 'QML Shortcut: Shortcut: Only binding to one of multiple key bindings'
+    })
+    Assert ($errors.Count -eq 0) "$logName has no QML errors $($errors -join "`n")"
+    $dumps = @(Get-ChildItem -Path $env:TEMP -Filter 'MoonlightLTS-*.dmp')
+    Assert ($dumps.Count -eq 0) "no crash dumps $($dumps -join ', ')"
+}
