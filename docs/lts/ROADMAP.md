@@ -27,7 +27,7 @@ confirmed it works.
 | Branch | What | Merge |
 |---|---|---|
 | `feat/updater` | Updater integration and release pipeline, on top of the finished `feat/updater-core` | before rc.1, after review |
-| `fix/host-text` | Show text from hosts as plain text | before rc.1 |
+| `fix/box-art-folder` | Safe folder names for cached box art | before rc.1 |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours | after PR #5 |
 | `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Security review done, fixes in progress | after PR #5 |
@@ -47,7 +47,7 @@ install folder record (`FEATURE-updater.md`).
 ## Blocks `v1.0.0-rc.1`
 
 - Updater integration, then an independent review of the whole updater and pipeline.
-- Host text shown as plain text.
+- Safe folder names for cached box art.
 - The owner's signing setup (below).
 
 While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
