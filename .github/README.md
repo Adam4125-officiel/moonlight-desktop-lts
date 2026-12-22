@@ -9,9 +9,9 @@ streaming client.**
 > [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases).
 
 > [!NOTE]
-> Only a test version (release candidate) is out so far: see
+> Only test versions (release candidates) are out so far: see
 > [Releases](https://github.com/Adam4125-officiel/moonlight-desktop-lts/releases) and the
-> [wiki](https://github.com/Adam4125-officiel/moonlight-desktop-lts/wiki). The Apollo features below are not in it yet.
+> [wiki](https://github.com/Adam4125-officiel/moonlight-desktop-lts/wiki).
 
 ### What it aims to add
 
