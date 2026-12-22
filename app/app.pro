@@ -546,9 +546,10 @@ unix:!macx: {
 }
 win32 {
     RC_ICONS = moonlight.ico
-    QMAKE_TARGET_COMPANY = Moonlight Game Streaming Project
-    QMAKE_TARGET_DESCRIPTION = Moonlight Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Moonlight
+    # moonlight-lts: our identity in the exe's version resource
+    QMAKE_TARGET_COMPANY = Moonlight Desktop LTS
+    QMAKE_TARGET_DESCRIPTION = Moonlight Desktop LTS
+    QMAKE_TARGET_PRODUCT = Moonlight Desktop LTS
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Moonlight.exe.manifest
@@ -579,4 +580,9 @@ macx {
 }
 
 VERSION = "$$cat(version.txt)"
+# moonlight-lts: the exe's file version, which the MSI and bundle bind to, must be numeric (1.0.0-rc.1 -> 1.0.1)
+win32 {
+    VERSION = $$system(powershell -NoProfile -ExecutionPolicy Bypass -File $$shell_quote($$shell_path($$PWD/../scripts/lts/msi-version.ps1)), lines, LTS_VERSION_STATUS)
+    !equals(LTS_VERSION_STATUS, 0): error("app/version.txt has no valid Windows version, see scripts/lts/msi-version.ps1")
+}
 DEFINES += VERSION_STR=\\\"$$cat(version.txt)\\\"
