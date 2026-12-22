@@ -546,7 +546,7 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         m_KeysDown.insert(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
 
         // moonlight-lts
-        if (CursorMove::isSwitchKey(keyCode, modifiers)) {
+        if (CursorMove::isSwitchKey(keyCode, m_KeysDown)) {
             monitorSwitchRequested();
         }
     }

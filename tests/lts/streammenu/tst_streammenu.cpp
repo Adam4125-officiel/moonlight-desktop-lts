@@ -818,11 +818,24 @@ private slots:
         QVERIFY(move.hdrModeReceived(2300));
         QVERIFY(!move.hdrModeReceived(2400));
 
-        // Two fast switches with one restart: the rest expires
+        // Two fast switches with two restarts
         move.switchRequested(3000);
         move.switchRequested(3100);
         QVERIFY(move.hdrModeReceived(3500));
-        QVERIFY(!move.hdrModeReceived(3100 + CursorMove::TIMEOUT_MS + 1));
+        QVERIFY(move.hdrModeReceived(4100));
+        QVERIFY(!move.hdrModeReceived(4200));
+
+        // With one restart, a UAC prompt a little later must not move the mouse
+        move.switchRequested(10000);
+        move.switchRequested(10100);
+        QVERIFY(move.hdrModeReceived(10500));
+        QVERIFY(!move.hdrModeReceived(10500 + CursorMove::NEXT_SWITCH_MS + 1));
+
+        // The first switch doesn't give the second one more time than it had
+        move.switchRequested(20000);
+        move.switchRequested(20000);
+        QVERIFY(move.hdrModeReceived(20000 + CursorMove::TIMEOUT_MS - 100));
+        QVERIFY(!move.hdrModeReceived(20000 + CursorMove::TIMEOUT_MS + 1));
 
         // The host never switched
         move.switchRequested(50000);
@@ -841,14 +854,26 @@ private slots:
 
     void cursorMoveKeys()
     {
-        const char all = MODIFIER_CTRL | MODIFIER_ALT | MODIFIER_SHIFT;
         for (int i = 0; i < 13; i++) {
-            const HostKeyEvent event = hostKeysDown(hostKeysForMonitor(i)).last();
-            QVERIFY(CursorMove::isSwitchKey(event.keyCode, event.modifiers));
+            QSet<quint32> down;
+            for (const HostKeyEvent& event : hostKeysDown(hostKeysForMonitor(i))) {
+                QVERIFY(!CursorMove::isSwitchKey(event.keyCode, down) || event.keyCode == short(0x8070 + i));
+                down.insert(quint16(event.keyCode));
+            }
+            QVERIFY(CursorMove::isSwitchKey(short(0x8070 + i), down));
         }
-        QVERIFY(!CursorMove::isSwitchKey(0x6F, all));
-        QVERIFY(!CursorMove::isSwitchKey(0x7D, all));
-        QVERIFY(!CursorMove::isSwitchKey(0x70, MODIFIER_CTRL | MODIFIER_ALT));
+
+        // The keys on the right, with flags in the upper bits like in SdlInputHandler
+        const QSet<quint32> right = { 0x80A1, 0x180A3, 0x180A5 };
+        QVERIFY(CursorMove::isSwitchKey(0x70, right));
+        QVERIFY(!CursorMove::isSwitchKey(0x6F, right));
+        QVERIFY(!CursorMove::isSwitchKey(0x7D, right));
+
+        // Held since the menu was open, so the host has none or only some of them
+        QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x8070 }));
+        QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A0, 0x80A2, 0x8070 }));
+        QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A0, 0x80A4, 0x8070 }));
+        QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A2, 0x80A4, 0x8070 }));
     }
 
     void touches()
