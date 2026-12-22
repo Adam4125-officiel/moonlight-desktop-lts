@@ -49,7 +49,9 @@ public:
                 else if (line.startsWith("POST")) {
                     code = "202 Accepted";
                     body = "{\"id\":\"{b}\"}";
-                    active = switches ? "{b}" : active;
+                    if (switches) {
+                        active = "{b}";
+                    }
                 }
                 else {
                     body = "{\"displays\":[{\"id\":\"{a}\",\"label\":\"LG\",\"capturing\":" + QByteArray(active == "{a}" ? "true" : "false") +
