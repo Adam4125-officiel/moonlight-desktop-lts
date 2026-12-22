@@ -797,20 +797,21 @@ Flickable {
                     Slider {
                         id: lowBitrateSlider
 
-                        // Follows a quarter of the video bitrate until the user moves it
-                        value: StreamingPreferences.getLowBitrate(StreamingPreferences.bitrateKbps,
-                                                                  StreamingPreferences.lowBitrateKbps)
-
                         stepSize: slider.stepSize
                         from: slider.from
-                        to: slider.to
+                        // It ends at the video bitrate, so it can't be moved past what is used
+                        to: Math.max(from, StreamingPreferences.bitrateKbps)
+
+                        // Follows a quarter of the video bitrate until the user moves it.
+                        // Uses "to", so it is evaluated again after the range changes.
+                        value: StreamingPreferences.getLowBitrate(to, StreamingPreferences.lowBitrateKbps)
 
                         snapMode: "SnapAlways"
                         width: Math.min(bitrateDesc.implicitWidth, parent.width - (resetLowBitrateButton.visible ? resetLowBitrateButton.width + parent.spacing : 0))
 
                         // Not onValueChanged, which would also store the automatic value
                         onMoved: {
-                            StreamingPreferences.lowBitrateKbps = Math.min(value, StreamingPreferences.bitrateKbps)
+                            StreamingPreferences.lowBitrateKbps = value
                         }
                     }
 
