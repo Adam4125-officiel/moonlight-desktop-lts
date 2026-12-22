@@ -61,6 +61,15 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
                     "Detected full-screen toggle combo");
         Session::s_ActiveSession->toggleFullscreen();
 
+        // moonlight-lts: full screen captures the mouse and keyboard, a window leaves them free. This comes after the
+        // change, because releasing the capture before it can break leaving full screen (see notifyFocusLost()).
+        {
+            const bool fullScreen = SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN;
+            if (isCaptureActive() != fullScreen) {
+                setCaptureActive(fullScreen);
+            }
+        }
+
         // Force raise all keys just be safe across this full-screen/windowed
         // transition just in case key events get lost.
         raiseAllKeys();

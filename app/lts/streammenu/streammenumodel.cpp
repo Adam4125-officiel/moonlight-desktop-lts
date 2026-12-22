@@ -142,6 +142,12 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::mainEntries() const
     QVector<Entry> entries;
 
     entries.append({ MenuAction::Resume, QStringLiteral("Resume"), shortcut('O', "Select+L1+R1+Y"), -1, false });
+    if (m_Config.windowControls) {
+        // High up: after a click captured the mouse, this is how to get it back
+        entries.append({ m_Config.mouseCaptured ? MenuAction::FreeMouse : MenuAction::CaptureMouse,
+                         m_Config.mouseCaptured ? QStringLiteral("Free the mouse") : QStringLiteral("Capture the mouse"),
+                         shortcut('Z') });
+    }
     if (m_Config.monitors) {
         entries.append({ MenuAction::OpenMonitors, QStringLiteral("Monitor..."), QString() });
     }
@@ -167,7 +173,8 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::mainEntries() const
         entries.append({ MenuAction::ToggleFullScreen,
                          m_Config.fullScreen ? QStringLiteral("Show in a window") : QStringLiteral("Full screen"),
                          shortcut('X') });
-        entries.append({ MenuAction::Minimize, QStringLiteral("Minimize"), shortcut('D') });
+        // No digit: there are only ten, and "More..." needs one
+        entries.append({ MenuAction::Minimize, QStringLiteral("Minimize"), shortcut('D'), -1, false });
     }
     entries.append({ MenuAction::OpenMore, QStringLiteral("More..."), QString() });
 
@@ -209,7 +216,6 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::moreEntries() const
         entries.append({ MenuAction::ToggleKeyboardGrab,
                          m_Config.keyboardGrabbed ? QStringLiteral("Keep system keys here") : QStringLiteral("Send system keys"),
                          shortcut('K') });
-        entries.append({ MenuAction::ReleaseInput, QStringLiteral("Release or capture mouse"), shortcut('Z') });
     }
     // Ctrl+Alt+Shift+E is not shown, because it also quits the game
     entries.append({ MenuAction::DisconnectAndExit, QStringLiteral("Disconnect and close Moonlight (game keeps running)"),
