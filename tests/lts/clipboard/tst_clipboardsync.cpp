@@ -915,6 +915,46 @@ private slots:
         QVERIFY(isPrivate({ { L"CanIncludeInClipboardHistory", 1 }, { L"CanUploadToCloudClipboard", 0 } }));
     }
 
+    void lostWake()
+    {
+        const auto runWithoutWake = [](Fixture& f) {
+            const auto job = std::move(f.jobs.front());
+            f.jobs.pop_front();
+            job();
+        };
+
+        // The reply is processed at the next focus change, and nothing stalls
+        Fixture f;
+        f.sync->focusGained();
+        runWithoutWake(f);
+        f.host->text = "host";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "host" });
+
+        f.local.copy("one");
+        f.sync->focusGained();
+        runWithoutWake(f);
+        f.local.copy("two");
+        f.gain();
+        QCOMPARE(f.host->posts, (QByteArrayList { "one", "two" }));
+
+        f.host->text = "host 2";
+        f.sync->focusLost();
+        runWithoutWake(f);
+        f.gain();
+        QCOMPARE(f.local.writes.size(), 2);
+        QCOMPARE(f.host->posts.size(), 2);
+
+        // A waiting send doesn't start when the focus is lost
+        Fixture g;
+        g.local.copy("one");
+        g.sync->focusGained();
+        runWithoutWake(g);
+        g.lose();
+        QVERIFY(g.host->posts.isEmpty());
+        QCOMPARE(g.local.reads, 0);
+    }
+
     void spuriousWake()
     {
         Fixture f;

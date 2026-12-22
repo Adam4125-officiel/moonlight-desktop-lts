@@ -136,6 +136,9 @@ void ClipboardSync::stop()
 
 void ClipboardSync::focusGained()
 {
+    // In case wake didn't get through, for example because the event queue was full
+    processReplies();
+
     if (m_Config.enabled) {
         // This replaces a waiting fetch: the user is back on the host
         m_Next = Action::Send;
@@ -151,6 +154,8 @@ void ClipboardSync::focusLost()
         m_HostHashIsCurrent = false;
         // Not when the fetch starts, which can be much later: whatever is copied here from now on is newer
         m_FocusLostSequence = m_Local->sequence();
+        // See focusGained(). Only now, so that a waiting send doesn't start.
+        processReplies();
         runNext();
     }
 }
