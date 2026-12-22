@@ -53,12 +53,12 @@ QUrl updateReleasesUrl()
 UpdateSelection selectUpdate(const QByteArray& releasesJson, const UpdateVersion& running)
 {
     if (releasesJson.size() > k_MaxReleasesJsonSize) {
-        return { std::nullopt, QStringLiteral("the release list is too large") };
+        return { std::nullopt, false, QStringLiteral("the release list is too large") };
     }
 
     const QJsonDocument document = QJsonDocument::fromJson(releasesJson);
     if (!document.isArray()) {
-        return { std::nullopt, QStringLiteral("the release list is not a JSON array") };
+        return { std::nullopt, false, QStringLiteral("the release list is not a JSON array") };
     }
 
     std::optional<UpdateRelease> best;
@@ -110,5 +110,5 @@ UpdateSelection selectUpdate(const QByteArray& releasesJson, const UpdateVersion
     if (!best) {
         skipped.prepend(QStringLiteral("no newer release"));
     }
-    return { best, skipped.join(QStringLiteral("; ")) };
+    return { best, true, skipped.join(QStringLiteral("; ")) };
 }

@@ -1,4 +1,5 @@
 #include "updatelauncher.h"
+#include "updatefolder.h"
 #include "updatepubkeys.h"
 #include "updatesignature.h"
 
@@ -44,6 +45,20 @@ QString canonicalPath(const QString& path)
 {
     const QString canonical = QFileInfo(path).canonicalFilePath();
     return canonical.isEmpty() ? QDir::fromNativeSeparators(path) : canonical;
+}
+
+// A copy of a process handle that a new process can inherit, and that can only be used to wait and to get the exit code
+UniqueHandle inheritableProcess(HANDLE process)
+{
+    HANDLE copy = nullptr;
+    DuplicateHandle(GetCurrentProcess(), process, GetCurrentProcess(), &copy,
+                    SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, TRUE, 0);
+    return UniqueHandle(copy);
+}
+
+QString restarterPath()
+{
+    return QDir(QCoreApplication::applicationDirPath()).filePath(k_RestarterName);
 }
 
 // The path of the open file, with all links resolved. Empty if it isn't on a drive of this PC.
@@ -127,6 +142,22 @@ bool UpdateLauncher::isExeRunning(const QString& exePath, unsigned long ignoredP
         }
     }
     return false;
+}
+
+bool UpdateLauncher::canRestart()
+{
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) {
+        return false;
+    }
+    const UniqueHandle tokenCloser(token);
+
+    // "Full" is the elevated half of an account that also has a limited one. Without two halves, as with UAC turned
+    // off, all programs of the user have the same rights anyway.
+    TOKEN_ELEVATION_TYPE type = TokenElevationTypeFull;
+    DWORD size = 0;
+    return GetTokenInformation(token, TokenElevationType, &type, sizeof(type), &size) &&
+        type != TokenElevationTypeFull && QFileInfo(restarterPath()).isFile();
 }
 
 UpdateLauncher::CheckResult UpdateLauncher::check(const QString& path, const UpdateVersion& version,
@@ -245,4 +276,72 @@ bool UpdateLauncher::isRunning() const
 {
     // Windows doesn't promise a handle. Without one, nothing says that it has ended.
     return !m_Process || WaitForSingleObject(m_Process, 0) == WAIT_TIMEOUT;
+}
+
+bool UpdateLauncher::startRestarter(QString* error) const
+{
+    return startRestarterFrom(restarterPath(), error);
+}
+
+bool UpdateLauncher::startRestarterFrom(const QString& restarter, QString* error) const
+{
+    if (!m_Process) {
+        *error = QStringLiteral("no installer to wait for");
+        return false;
+    }
+    const UniqueHandle installer = inheritableProcess(m_Process);
+    const UniqueHandle self = inheritableProcess(GetCurrentProcess());
+    if (!installer || !self) {
+        *error = lastError("could not share the process handles");
+        return false;
+    }
+
+    // Exactly these two handles are inherited, whatever else in this process is inheritable
+    HANDLE handles[] = { installer.get(), self.get() };
+    SIZE_T listSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &listSize);
+    std::vector<char> listBuffer(listSize);
+    const auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(listBuffer.data());
+    if (!InitializeProcThreadAttributeList(list, 1, 0, &listSize)) {
+        *error = lastError("no attribute list");
+        return false;
+    }
+    const std::unique_ptr<_PROC_THREAD_ATTRIBUTE_LIST, decltype(&DeleteProcThreadAttributeList)>
+        listCloser(list, DeleteProcThreadAttributeList);
+    if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof(handles), nullptr, nullptr)) {
+        *error = lastError("could not list the handles");
+        return false;
+    }
+
+    wchar_t systemFolder[MAX_PATH];
+    const UINT systemFolderLength = GetSystemDirectoryW(systemFolder, MAX_PATH);
+    if (systemFolderLength == 0 || systemFolderLength >= MAX_PATH) {
+        *error = lastError("no system folder");
+        return false;
+    }
+
+    // The installer replaces the original, which must not be in use then. Not next to the installer, see start().
+    const QString folder = createUpdateFolder();
+    const QString copy = QDir::toNativeSeparators(QDir(folder).filePath(k_RestarterName));
+    if (folder.isEmpty() || !CopyFileW(toWide(QDir::toNativeSeparators(restarter)), toWide(copy), TRUE)) {
+        *error = lastError("could not copy the restarter");
+        removeUpdateFolder(folder);
+        return false;
+    }
+
+    QString commandLine = u'"' + copy + QStringLiteral("\" ") + QString::number(reinterpret_cast<quintptr>(installer.get())) +
+        u' ' + QString::number(reinterpret_cast<quintptr>(self.get()));
+    STARTUPINFOEXW startup = {};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.lpAttributeList = list;
+    PROCESS_INFORMATION process = {};
+    if (!CreateProcessW(toWide(copy), reinterpret_cast<wchar_t*>(commandLine.data()), nullptr, nullptr, TRUE,
+                        EXTENDED_STARTUPINFO_PRESENT, nullptr, systemFolder, &startup.StartupInfo, &process)) {
+        *error = lastError("could not start the restarter");
+        removeUpdateFolder(folder);
+        return false;
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return true;
 }

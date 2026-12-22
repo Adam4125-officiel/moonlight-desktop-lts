@@ -14,18 +14,24 @@ constexpr int k_StartCheckMs = 3000;
 
 // The timer only looks at the clock now and then. A timer for a whole week would not count the time asleep.
 constexpr int k_WeeklyTimerMs = 60 * 60 * 1000;
+
+// Between two requests that the user asks for
+constexpr int k_CheckPauseMs = 30 * 1000;
+
 constexpr qint64 k_DayMs = 24 * 60 * 60 * 1000;
 constexpr qint64 k_WeekMs = 7 * k_DayMs;
 
 }
 
 LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists, QObject* parent)
-    : LtsUpdater(installedVersion, std::move(sessionExists), new UpdateDownloader(), k_StartCheckMs, k_WeeklyTimerMs, parent)
+    : LtsUpdater(installedVersion, std::move(sessionExists), new UpdateDownloader(), k_StartCheckMs, k_WeeklyTimerMs,
+                 k_CheckPauseMs, parent)
 {
 }
 
 LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists,
-                       UpdateDownloader* downloader, int startCheckMs, int weeklyTimerMs, QObject* parent)
+                       UpdateDownloader* downloader, int startCheckMs, int weeklyTimerMs, int checkPauseMs,
+                       QObject* parent)
     : QObject(parent),
       m_InstalledVersion(UpdateVersion::parse(installedVersion)),
       m_SessionExists(std::move(sessionExists)),
@@ -47,6 +53,13 @@ LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> se
 
     m_WeeklyTimer.setInterval(weeklyTimerMs);
     connect(&m_WeeklyTimer, &QTimer::timeout, this, &LtsUpdater::onWeeklyTimer);
+
+    m_CheckPauseTimer.setSingleShot(true);
+    m_CheckPauseTimer.setInterval(checkPauseMs);
+    connect(&m_CheckPauseTimer, &QTimer::timeout, this, [this] {
+        m_CheckedTooSoon = false;
+        emit checkStateChanged();
+    });
 }
 
 LtsUpdater::~LtsUpdater()
@@ -67,6 +80,25 @@ QString LtsUpdater::installedVersion() const
 QString LtsUpdater::newVersion() const
 {
     return m_Release ? m_Release->version.toString() : QString();
+}
+
+QString LtsUpdater::checkState() const
+{
+    if (m_Release) {
+        return QStringLiteral("available");
+    }
+    if (m_Request == Request::ReleaseList) {
+        return QStringLiteral("checking");
+    }
+    switch (m_CheckResult) {
+    case CheckResult::None:
+        break;
+    case CheckResult::UpToDate:
+        return QStringLiteral("upToDate");
+    case CheckResult::Failed:
+        return m_UserAsked ? QStringLiteral("failed") : QString();
+    }
+    return QString();
 }
 
 QUrl LtsUpdater::releasePage() const
@@ -105,19 +137,62 @@ void LtsUpdater::check()
         return;
     }
 
-    // Another instance may be downloading right now
-    if (!otherInstanceRuns()) {
-        removeOldUpdateFolders();
-    }
+    removeLeftovers();
 
     m_LastCheck = currentTime();
     m_CheckInterval = k_WeekMs;
     m_Request = Request::ReleaseList;
+    m_CheckPauseTimer.start();
+    m_CheckedTooSoon = false;
     m_Downloader->downloadToMemory(updateReleasesUrl(), k_MaxReleasesJsonSize);
+    emit checkStateChanged();
+}
+
+void LtsUpdater::checkNow()
+{
+    if (m_Streaming || m_SessionExists() || !isIdle()) {
+        return;
+    }
+    m_UserAsked = true;
+
+    if (!m_InstalledVersion) {
+        // A build without a version of ours. Nothing to compare with.
+        finishCheck(CheckResult::Failed);
+        return;
+    }
+
+    // Joins an automatic check that is running, and shows how the last one ended
+    if (m_Request == Request::None && m_CheckPauseTimer.isActive()) {
+        m_CheckedTooSoon = true;
+    }
+    else {
+        check();
+    }
+    emit checkStateChanged();
+}
+
+// The request itself has ended already
+void LtsUpdater::finishCheck(CheckResult result)
+{
+    m_CheckResult = result;
+    emit checkStateChanged();
+}
+
+void LtsUpdater::removeLeftovers()
+{
+    // Another instance may be downloading right now
+    if (!otherInstanceRuns()) {
+        removeOldUpdateFolders();
+    }
 }
 
 void LtsUpdater::onWeeklyTimer()
 {
+    // At the start, the restarter of the last update may not have ended yet
+    if (isIdle()) {
+        removeLeftovers();
+    }
+
     const qint64 now = currentTime();
     if (now < m_LastCheck) {
         // The clock was set back
@@ -126,6 +201,7 @@ void LtsUpdater::onWeeklyTimer()
 
     // If something is in the way, the next tick tries again
     if (now - m_LastCheck >= m_CheckInterval && isIdle() && !m_Streaming && !m_SessionExists()) {
+        m_UserAsked = false;
         check();
     }
 }
@@ -141,6 +217,7 @@ void LtsUpdater::onReleaseList(const QByteArray& json)
     if (m_SessionExists()) {
         // Nothing may show up now. Ask again when the stream is over.
         m_CheckInterval = 0;
+        finishCheck(CheckResult::None);
         return;
     }
 
@@ -149,6 +226,10 @@ void LtsUpdater::onReleaseList(const QByteArray& json)
         qInfo().noquote() << "Update check:" << selection.details;
     }
     if (!selection.release) {
+        if (!selection.validList) {
+            m_CheckInterval = k_DayMs;
+        }
+        finishCheck(selection.validList ? CheckResult::UpToDate : CheckResult::Failed);
         return;
     }
     if (m_Release && !(m_Release->version < selection.release->version)) {
@@ -159,8 +240,10 @@ void LtsUpdater::onReleaseList(const QByteArray& json)
 
     m_Release = std::move(selection.release);
     m_CanInstall = canSelfInstall();
+    m_Restarts = m_CanInstall && canRestart();
     qInfo().noquote() << "Update available:" << newVersion() << (m_CanInstall ? "" : "(this copy can't update itself)");
     setPhase(QStringLiteral("available"));
+    finishCheck(CheckResult::None);
     emit updateAvailable(newVersion(), releasePage());
 }
 
@@ -208,6 +291,7 @@ void LtsUpdater::cancel()
     if (m_Release) {
         setPhase(QStringLiteral("available"));
     }
+    emit checkStateChanged();
 }
 
 void LtsUpdater::onProgress(qint64 received)
@@ -259,6 +343,7 @@ void LtsUpdater::onFailed(const QString& error)
         // Probably offline. Not every hour from now on, but a week is long.
         m_CheckInterval = k_DayMs;
         qWarning().noquote() << "Update check failed:" << error;
+        finishCheck(CheckResult::Failed);
         return;
     }
     qWarning().noquote() << "Update download failed:" << error;
@@ -310,6 +395,11 @@ void LtsUpdater::onStartChecked()
     }
 
     qInfo().noquote() << "Installing" << newVersion();
+    QString error;
+    if (m_Restarts && !startRestarter(&error)) {
+        // Not worth stopping the update. The user can open Moonlight by hand.
+        qWarning().noquote() << "Moonlight will not start by itself:" << error;
+    }
     setPhase(QStringLiteral("started"));
     emit installerStarted();
 }
@@ -387,6 +477,16 @@ bool LtsUpdater::isInstallerRunning() const
     return m_Launcher->isRunning();
 }
 
+bool LtsUpdater::canRestart() const
+{
+    return UpdateLauncher::canRestart();
+}
+
+bool LtsUpdater::startRestarter(QString* error)
+{
+    return m_Launcher->startRestarter(error);
+}
+
 #else
 
 // There is no installer for other systems. They only show that there is a new version.
@@ -413,6 +513,16 @@ UpdateLauncher::StartResult LtsUpdater::startInstaller(QString*)
 }
 
 bool LtsUpdater::isInstallerRunning() const
+{
+    return false;
+}
+
+bool LtsUpdater::canRestart() const
+{
+    return false;
+}
+
+bool LtsUpdater::startRestarter(QString*)
 {
     return false;
 }

@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick 2.15
 
-// The part of LtsUpdater that the dialog uses
+// The part of LtsUpdater that the dialog and the settings use
 QtObject {
     property QtObject updater: QtObject {
         property string phase: ""
@@ -12,6 +12,10 @@ QtObject {
         property real progress: 0
         property bool streaming: false
         property int installs: 0
+        property bool restarts: false
+        property string checkState: ""
+        property bool checkedTooSoon: false
+        property int checks: 0
 
         signal installerStarted()
 
@@ -19,6 +23,10 @@ QtObject {
             if (streaming) {
                 cancel()
             }
+        }
+
+        function checkNow() {
+            checks++
         }
 
         function install() {

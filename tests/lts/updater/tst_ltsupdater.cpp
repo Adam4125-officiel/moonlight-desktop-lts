@@ -41,11 +41,14 @@ struct ReleaseServer : TestServer
     }
 };
 
+constexpr int k_CheckPause = 400;
+
 class TestUpdater : public LtsUpdater
 {
 public:
     explicit TestUpdater(const TestServer& server, const QString& installed = "1.0.0-rc.1")
-        : LtsUpdater(installed, [this] { return sessionExists; }, new TestServerDownloader(server), 50, 10, nullptr),
+        : LtsUpdater(installed, [this] { return sessionExists; }, new TestServerDownloader(server), 50, 10, k_CheckPause,
+                     nullptr),
           started(this, &LtsUpdater::installerStarted)
     {
         QObject::connect(this, &LtsUpdater::phaseChanged, this, [this] {
@@ -71,6 +74,8 @@ public:
     bool canInstallHere = true;
     bool otherInstance = false;
     bool installerRuns = true;
+    bool canRestartHere = true;
+    bool restarterStarts = true;
     UpdateLauncher::CheckResult checkResult = UpdateLauncher::CheckResult::Valid;
     UpdateLauncher::StartResult startResult = UpdateLauncher::StartResult::Started;
     std::function<void()> onChecked;
@@ -80,6 +85,7 @@ public:
     QByteArray checkedSignature;
     QString checkedVersion;
     int startCount = 0;
+    int restarterCount = 0;
 
     QStringList phases;
     QSignalSpy started;
@@ -110,6 +116,14 @@ protected:
     }
 
     bool isInstallerRunning() const override { return installerRuns; }
+    bool canRestart() const override { return canRestartHere; }
+    bool startRestarter(QString* error) override
+    {
+        // Only once the installer surely runs, and before the app is told to quit
+        restarterCount += phase() == "starting" && started.isEmpty() ? 1 : 100;
+        *error = "test";
+        return restarterStarts;
+    }
     qint64 currentTime() const override { return time; }
 };
 
@@ -304,6 +318,7 @@ void TestLtsUpdater::failures()
     // The app stays open
     QTest::qWait(100);
     QCOMPARE(updater.started.count(), 0);
+    QCOMPARE(updater.restarterCount, 0);
     updater.cancel();
     QCOMPARE(updater.phase(), "available");
     QCOMPARE(updater.message(), "");
@@ -595,6 +610,9 @@ void TestLtsUpdater::dialogDuringWeeklyCheck()
     updater.cancel();
     QTRY_COMPARE(updater.newVersion(), "1.0.0-rc.3");
 
+    // Or its timer would delete the folder of the second one
+    updater.otherInstance = true;
+
     // The user starts the update, and its download doesn't mix with the check
     TestUpdater second(server);
     server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.2"));
@@ -625,4 +643,167 @@ void TestLtsUpdater::removesFolderWhenDestroyed()
     QCOMPARE(folderCount(), 1);
     updater.reset();
     QCOMPARE(folderCount(), 0);
+}
+
+void TestLtsUpdater::removesRestarterLater()
+{
+    // When Moonlight starts after an update, the restarter may still run and lock its file
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("[]");
+    TestUpdater updater(server);
+    updater.check();
+    const QString folder = QDir::temp().filePath("MoonlightDesktopLTS-Update-0123456789abcdef");
+    QVERIFY(QDir().mkpath(folder));
+    QFile file(folder + "/MoonlightRestart.exe");
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.close();
+    QTRY_VERIFY(!QDir(folder).exists());
+}
+
+void TestLtsUpdater::restarts_data()
+{
+    QTest::addColumn<bool>("canRestart");
+    QTest::addColumn<bool>("starts");
+    QTest::addColumn<int>("count");
+    QTest::newRow("yes") << true << true << 1;
+    QTest::newRow("restarter fails") << true << false << 1;
+    QTest::newRow("not possible") << false << true << 0;
+}
+
+void TestLtsUpdater::restarts()
+{
+    QFETCH(bool, canRestart);
+    QFETCH(bool, starts);
+    ReleaseServer server;
+    TestUpdater updater(server);
+    updater.canRestartHere = canRestart;
+    updater.restarterStarts = starts;
+    QVERIFY(updater.begin());
+    QCOMPARE(updater.restarts(), canRestart);
+
+    // The update goes on in any case
+    QTRY_COMPARE(updater.started.count(), 1);
+    QCOMPARE(updater.phase(), "started");
+    QTEST(updater.restarterCount, "count");
+}
+
+void TestLtsUpdater::checksByHand()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("[]");
+    TestUpdater updater(server);
+    updater.canInstallHere = false; // Portable copies can check too
+    QSignalSpy changed(&updater, &LtsUpdater::checkStateChanged);
+    QCOMPARE(updater.checkState(), "");
+    updater.checkNow();
+    QCOMPARE(updater.checkState(), "checking");
+    QVERIFY(changed.count() > 0);
+
+    // Clicking again doesn't ask again
+    updater.checkNow();
+    QVERIFY(!updater.checkedTooSoon());
+    QTRY_COMPARE(updater.checkState(), "upToDate");
+    updater.checkNow();
+    updater.checkNow();
+    QVERIFY(updater.checkedTooSoon());
+    QCOMPARE(updater.checkState(), "upToDate");
+    changed.clear();
+    QTRY_VERIFY(!updater.checkedTooSoon());
+    QCOMPARE(changed.count(), 1);
+    QCOMPARE(server.requests.size(), 1);
+    QVERIFY(updater.phases.isEmpty());
+
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.2"));
+    updater.checkNow();
+    QCOMPARE(updater.checkState(), "checking");
+    QTRY_COMPARE(updater.checkState(), "available");
+    QCOMPARE(updater.phase(), "available");
+    QCOMPARE(updater.newVersion(), "1.0.0-rc.2");
+    QCOMPARE(server.requests.size(), 2);
+}
+
+void TestLtsUpdater::checksByHandFailure_data()
+{
+    QTest::addColumn<Handler>("api");
+    QTest::newRow("junk") << ok("junk");
+    QTest::newRow("not a list") << ok("{\"message\":\"x\"}");
+    QTest::newRow("too many requests") << reply("HTTP/1.1 403 x\r\nContent-Length: 0\r\n\r\n");
+    QTest::newRow("cut off") << reply("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[");
+}
+
+void TestLtsUpdater::checksByHandFailure()
+{
+    QFETCH(Handler, api);
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = api;
+    TestUpdater updater(server);
+    updater.checkNow();
+    QTRY_COMPARE(updater.checkState(), "failed");
+    QCOMPARE(updater.phase(), "");
+
+    // It works again
+    server.handlers[k_ApiPath] = ok("[]");
+    updater.checkNow();
+    QVERIFY(updater.checkedTooSoon());
+    QCOMPARE(updater.checkState(), "failed");
+    QTRY_VERIFY(!updater.checkedTooSoon());
+    updater.checkNow();
+    QTRY_COMPARE(updater.checkState(), "upToDate");
+    QCOMPARE(server.requests.size(), 2);
+}
+
+void TestLtsUpdater::checksByHandShowsAutomaticFailure()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("junk");
+    TestUpdater updater(server);
+    updater.check();
+    QCOMPARE(updater.checkState(), "checking");
+    QTRY_COMPARE(updater.checkState(), "");
+    updater.checkNow();
+    QCOMPARE(updater.checkState(), "failed");
+    QCOMPARE(server.requests.size(), 1);
+
+    // The next automatic one is silent again
+    updater.time += k_Day;
+    QTRY_COMPARE(server.requests.size(), 2);
+    QTRY_COMPARE(updater.checkState(), "");
+
+    // Not a version of ours
+    TestUpdater unknown(server, "6.x");
+    unknown.checkNow();
+    QCOMPARE(unknown.checkState(), "failed");
+    QCOMPARE(server.requests.size(), 2);
+}
+
+void TestLtsUpdater::checksByHandNotDuringStream()
+{
+    ReleaseServer server;
+    TestUpdater updater(server);
+    updater.setStreaming(true);
+    updater.checkNow();
+    updater.setStreaming(false);
+    updater.sessionExists = true;
+    updater.checkNow();
+    QTest::qWait(100);
+    QCOMPARE(updater.checkState(), "");
+    QCOMPARE(server.requests.size(), 0);
+
+    // A stream stops it, and it goes on afterwards
+    updater.sessionExists = false;
+    updater.checkNow();
+    updater.setStreaming(true);
+    QCOMPARE(updater.checkState(), "");
+    updater.setStreaming(false);
+    QTRY_COMPARE(updater.checkState(), "available");
+
+    // Nor while an update is installed
+    updater.install();
+    updater.checkNow();
+    QCOMPARE(updater.phase(), "downloading");
+    QTRY_COMPARE(updater.started.count(), 1);
+
+    // The stopped check may not have reached the server. The last two are the signature and the installer.
+    const int checks = static_cast<int>(server.requests.size()) - 2;
+    QVERIFY(checks == 1 || checks == 2);
 }

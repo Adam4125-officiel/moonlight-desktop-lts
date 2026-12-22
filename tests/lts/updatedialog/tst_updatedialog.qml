@@ -84,6 +84,15 @@ Item {
             compare(updater.phase, "available")
         }
 
+        // It says so if the user has to open Moonlight by hand
+        function test_restart() {
+            verify(dialogText().indexOf("Open it again") >= 0)
+            updater.restarts = true
+            compare(dialogText().indexOf("Open it again"), -1)
+            verify(dialogText().indexOf("opens again") >= 0)
+            updater.restarts = false
+        }
+
         function test_escapeCloses() {
             keyClick(Qt.Key_Escape)
             tryCompare(dialog, "visible", false)

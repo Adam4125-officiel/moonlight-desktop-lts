@@ -46,13 +46,17 @@ function Assert([bool]$condition, [string]$message) {
     Write-Host "ok: $message"
 }
 
-# Runs an installer with the given arguments, plus /norestart and a log. Returns its exit code.
-function Start-Setup([string]$path, [string[]]$arguments, [string]$logName) {
+# Runs an installer with the given arguments, plus /norestart and a log. Returns its exit code. $onStarted gets its
+# process while it runs.
+function Start-Setup([string]$path, [string[]]$arguments, [string]$logName, [scriptblock]$onStarted) {
     $arguments += '/norestart', '/log', "`"$(Join-Path $LogDir "$logName.log")`""
     Write-Host "Running $logName"
     $process = Start-Process -FilePath $path -ArgumentList $arguments -PassThru
     # ExitCode stays empty unless the handle is opened while the process is running
     $null = $process.Handle
+    if ($onStarted) {
+        & $onStarted $process | Out-Null
+    }
     if (-not $process.WaitForExit($SetupTimeoutMs)) {
         $process.Kill()
         throw "FAILED: $logName timed out"

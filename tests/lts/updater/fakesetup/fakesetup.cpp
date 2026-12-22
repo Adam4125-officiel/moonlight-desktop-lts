@@ -2,6 +2,8 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstdlib>
+#include <cwctype>
 #include <string>
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR arguments, int)
@@ -25,7 +27,22 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR arguments, int)
     if (_wfopen_s(&report, (exe + L".txt").c_str(), L"w, ccs=UTF-8") != 0) {
         return 2;
     }
-    fwprintf(report, L"arguments=%ls\nfolder=%ls\nrenamed=%d\ndone\n", arguments, folder, renamed ? 1 : 0);
+    fwprintf(report, L"arguments=%ls\nfolder=%ls\nrenamed=%d\n", arguments, folder, renamed ? 1 : 0);
+
+    // In place of MoonlightRestart.exe, it gets two process handles
+    if (__argc == 3 && iswdigit(__wargv[1][0])) {
+        for (int i = 1; i < 3; i++) {
+            const HANDLE process = reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(wcstoull(__wargv[i], nullptr, 10)));
+            DWORD exitCode = 0;
+            fwprintf(report, L"process%d=%lu wait=%lu exit=%d terminate=%d\n", i, GetProcessId(process),
+                     WaitForSingleObject(process, 0), GetExitCodeProcess(process, &exitCode),
+                     TerminateProcess(process, 99));
+        }
+        fwprintf(report, L"done\n");
+        fclose(report);
+        return 0;
+    }
+    fwprintf(report, L"done\n");
     fclose(report);
 
     const HANDLE event = OpenEventW(SYNCHRONIZE, FALSE, L"Local\\MoonlightDesktopLtsFakeSetup");

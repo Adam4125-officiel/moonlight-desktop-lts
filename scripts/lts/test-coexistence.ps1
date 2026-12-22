@@ -1,4 +1,5 @@
-# Installs official Moonlight, then ours beside it, starts and closes our app, then uninstalls ours, and checks that
+# Installs official Moonlight, then ours beside it, starts and closes our app, tests that it starts again after
+# an update, then uninstalls ours, and checks that
 # official Moonlight's install and data never change. Only for a throwaway CI runner, see installer-test-helpers.ps1.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
@@ -39,7 +40,12 @@ Stop-OurApp $app 'app'
 Assert-SameSnapshot $baseline @(Get-ProductSnapshot $official) 'official-after-app' `
     'official Moonlight unchanged after running ours'
 
-# 4. Uninstall ours. Plant data like the app writes, which only the installer's cleanup removes.
+# 4. It starts again after an update
+& (Join-Path $PSScriptRoot 'test-restart.ps1') -Installer $Installer -LogDir $LogDir
+Assert-SameSnapshot $baseline @(Get-ProductSnapshot $official) 'official-after-restart' `
+    'official Moonlight unchanged after the restart test'
+
+# 5. Uninstall ours. Plant data like the app writes, which only the installer's cleanup removes.
 $settingsKey = Join-Path $ours.RegistryKey 'Moonlight'
 New-Item -Path $settingsKey -Force | Out-Null
 New-ItemProperty -LiteralPath $settingsKey -Name 'LtsSentinel' -Value 'our settings' -PropertyType String | Out-Null

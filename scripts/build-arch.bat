@@ -237,6 +237,11 @@ echo Copying AntiHooking.dll
 copy %BUILD_FOLDER%\AntiHooking\%BUILD_CONFIG%\AntiHooking.dll %DEPLOY_FOLDER%
 if !ERRORLEVEL! NEQ 0 goto Error
 
+rem moonlight-lts: starts Moonlight again after an update
+echo Copying MoonlightRestart.exe
+copy %BUILD_FOLDER%\app\lts\updater\restart\%BUILD_CONFIG%\MoonlightRestart.exe %DEPLOY_FOLDER%
+if !ERRORLEVEL! NEQ 0 goto Error
+
 echo Copying GC mapping list
 copy %SOURCE_ROOT%\app\SDL_GameControllerDB\gamecontrollerdb.txt %DEPLOY_FOLDER%
 if !ERRORLEVEL! NEQ 0 goto Error
@@ -298,6 +303,10 @@ if !ERRORLEVEL! NEQ 0 goto Error
 
 echo Copying application binary to deployment directory
 copy %BUILD_FOLDER%\app\%BUILD_CONFIG%\Moonlight.exe %DEPLOY_FOLDER%
+if !ERRORLEVEL! NEQ 0 goto Error
+
+rem moonlight-lts: portable copies can't install updates
+del %DEPLOY_FOLDER%\MoonlightRestart.exe
 if !ERRORLEVEL! NEQ 0 goto Error
 
 echo Building portable package

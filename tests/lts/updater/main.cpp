@@ -1,4 +1,5 @@
 #include "tst_ltsupdater.h"
+#include "tst_restartplan.h"
 #include "tst_updatecore.h"
 #include "tst_updatedownloader.h"
 #include "tst_updatefolder.h"
@@ -27,6 +28,7 @@ int main(int argc, char* argv[])
     passed &= run<TestUpdateDownloader>(argc, argv);
     passed &= run<TestUpdateFolder>(argc, argv);
     passed &= run<TestLtsUpdater>(argc, argv);
+    passed &= run<TestRestartPlan>(argc, argv);
 #ifdef Q_OS_WIN32
     passed &= run<TestUpdateLauncher>(argc, argv);
 #endif
