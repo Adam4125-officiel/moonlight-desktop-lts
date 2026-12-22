@@ -26,16 +26,13 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/updater-core` | Updater step 1: versions, signature, download, signing script | before rc.1, after review |
+| `feat/updater` (PR #12, draft) | Updater integration and release pipeline, on top of the finished `feat/updater-core` | before rc.1, after review |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
-| `feat/server-commands` | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours | after PR #5 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing | after rc.1, after review |
-| `feat/clipboard-sync` | Step 4: clipboard core, new files only | after rc.1 |
+| `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
+| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Review findings fixed, CI green. Look at the fix commits once more before merging | after PR #5 |
+| `feat/clipboard-sync` | Step 4: clipboard sync, being connected to the app on top of PR #11 | after PR #11 |
 
-Merged in the protocol library, not used here yet: `LiSendExecServerCmd()` (`a43288b2`).
-
-Not started: updater integration and its review, clipboard integration
-(`FEATURE-clipboard.md`), wiki, running the unit tests in `tests/lts/` in CI.
+Not started: wiki, running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
 
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
@@ -45,7 +42,7 @@ install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Updater core, integration and review.
+- Updater integration, then an independent review of the whole updater and pipeline.
 - The owner's signing setup (below).
 
 While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
