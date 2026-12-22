@@ -13,7 +13,9 @@ Status: designed 2026-12-22, not implemented.
   keeps the app open and says what happened.
 - **Channel follows the installed version:** a stable install is offered stable versions only; an RC install is offered
   newer RCs and stable versions. There is no setting.
-- Portable builds and builds without embedded keys only open the release page.
+- Self-install only when the running exe is inside the install folder recorded by the installer. Everything else
+  (portable, copied folders, builds without embedded keys) only opens the release page.
+- An update keeps a custom install folder. The installer records the folder in HKLM and reads it back.
 
 ## Trust
 
@@ -47,7 +49,7 @@ Status: designed 2026-12-22, not implemented.
 - Start the installer by absolute path with `ShellExecuteEx` and the `runas` verb, arguments `/passive /norestart`.
   Starting it elevated also makes the installer unpack into a folder other programs of the user can't write to.
 - Quit only after the installer process has started. Refuse to install while a stream is active, checked again right before
-  starting.
+  starting, or while another instance of our exe is running (it could be streaming).
 - Release text is never rendered as HTML. Links only go to this repo's release page.
 
 ## Limits
@@ -66,3 +68,13 @@ Status: designed 2026-12-22, not implemented.
 Tag → build and coexistence test (no secrets) → `sign` (environment `release`, waits for the owner; refuses unless the
 key matches the embedded primary key; executes nothing from the artifact) → `publish` (verifies the signature again; `-rc.N`
 becomes a pre-release).
+
+## Work split
+
+1. Core, new files only: versions, release selection, signature, download client, signing script, unit tests.
+2. Integration, after the identity PR is merged: build files, toolbar hook, verify-and-launch on Windows, install folder
+   record, release pipeline, unit tests on the Windows runner against the shipped OpenSSL.
+3. Review by an agent that wrote none of it.
+4. Upgrade test in CI, from a throwaway `1.0.0-rc.2` branch: install rc.1 into a custom folder, plant settings, update with
+   `/passive /norestart`; same folder, new file version, one uninstall entry, settings kept, official Moonlight
+   unchanged, and rc.1 over rc.2 refused.
