@@ -17,3 +17,6 @@ Newest last. To change one, add an entry that supersedes it.
 | 11 | 2026-12-22 | Logs and crash dumps are named `MoonlightLTS-*`. | Both apps log to the temp folder, and each prunes `Moonlight-*.log`. |
 | 12 | 2026-12-22 | The in-stream server command list opens with Ctrl+Alt+Shift+R. | The first choice, A, is on the key of the quit combo for AZERTY users. |
 | 13 | 2026-12-22 | The app checks for updates at every start and weekly while it stays open. | Owner decision. |
+| 14 | 2026-12-22 | One in-stream menu for all functions, with one keyboard and one controller combination. Existing shortcuts stay. | Owner request: nobody wants to memorize shortcuts. |
+| 15 | 2026-12-22 | Ported from Artemis: lower bitrate on metered networks. Not ported: touch controls, on-screen gamepads, 3D modes. | Owner request; the others are for phones and tablets. |
+| 16 | 2026-12-22 | Monitor switching first uses the host's existing Ctrl+Alt+Shift+F1..F13 shortcut; names need a host change and come later. | Works with every current host. |
