@@ -24,8 +24,12 @@
     <bal:Condition Message="This version of Moonlight requires Windows 10 or later." Condition="VersionNT &gt;= v10.0" />
     <bal:Condition Message="This version of Moonlight requires a 64-bit version of Windows." Condition="NativeMachine &lt;&gt; 332" />
 
-    <!-- moonlight-lts: must match InstallFolder in Product.wxs, else we install into official Moonlight's folder -->
-    <Variable Name="InstallFolder" Type="formatted" Value="[ProgramFiles6432Folder]Moonlight Desktop LTS" />
+    <!-- moonlight-lts: InstallFolder is, in this order: the InstallFolder=... command line argument, the folder recorded
+         by the installed version (see Product.wxs), or the default. The default must match InstallFolder in
+         Product.wxs, else we install into official Moonlight's folder. -->
+    <Variable Name="InstallFolder" bal:Overridable="yes" />
+    <util:RegistrySearch Id="RecordedInstallFolder" Variable="InstallFolder" Root="HKLM" Key="Software\Moonlight Desktop LTS" Value="InstallFolder" Bitness="always64" Condition="NOT InstallFolder" />
+    <SetVariable Id="DefaultInstallFolder" After="RecordedInstallFolder" Variable="InstallFolder" Type="string" Value="[ProgramFiles6432Folder]Moonlight Desktop LTS" Condition="NOT InstallFolder" />
 
     <!-- Define "Add desktop shortcut" -checkbox's state by defining a variable
          which has same name as the checkbox has. Value 1 means that checkbox

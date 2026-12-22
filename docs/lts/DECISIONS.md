@@ -13,3 +13,5 @@ Newest last. To change one, add an entry that supersedes it.
 | 7 | 2026-12-22 | Our README is `.github/README.md`. | GitHub shows it first, and upstream's root `README.md` merges cleanly. |
 | 8 | 2026-12-22 | The host's emergency hotkey stays host-side; no client equivalent. | Owner decision. |
 | 9 | 2026-12-22 | Not based on Selene or other Artemis desktop forks. | Owner decision. |
+| 10 | 2026-12-22 | Upstream's update check is compiled out on Windows rather than redirected. CI checks the exe. | A runtime switch could be undone by an upstream merge without anyone noticing. |
+| 11 | 2026-12-22 | Logs and crash dumps are named `MoonlightLTS-*`. | Both apps log to the temp folder, and each prunes `Moonlight-*.log`. |
