@@ -9,6 +9,7 @@ TARGET = streammenutests
 
 APP = $$PWD/../../../app
 INCLUDEPATH += $$APP $$PWD/../../../moonlight-common-c/moonlight-common-c/src
+win32: INCLUDEPATH += $$PWD/../../../libs/windows/include/x64/SDL2 $$PWD/../../../libs/windows/include
 unix: QMAKE_CXXFLAGS += $$system(pkg-config --cflags sdl2)
 DEFINES += SDL_MAIN_HANDLED
 
