@@ -696,6 +696,45 @@ private slots:
         QVERIFY(f.local.writes.isEmpty());
     }
 
+    void localCopyBeforeWaitingFetchWins()
+    {
+        // The fetch has to wait for a slow send, and the user copies something in the meantime
+        Fixture f;
+        f.gain();
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.local.copy("newer");
+        f.step();
+        f.host->text = "host";
+        f.settle();
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.local.text, QString("newer"));
+
+        // The same with a slow fetch, whose own reply is outdated too
+        Fixture g;
+        g.gain();
+        g.host->text = "host";
+        g.sync->focusLost();
+        g.local.copy("newer");
+        g.sync->focusGained();
+        g.sync->focusLost();
+        g.settle();
+        QVERIFY(g.local.writes.isEmpty());
+
+        // Text from the first fetch doesn't count as a local copy for the second one
+        Fixture h;
+        h.gain();
+        h.host->text = "host";
+        h.sync->focusLost();
+        h.sync->focusGained();
+        h.sync->focusLost();
+        h.step();
+        h.host->text = "host 2";
+        h.settle();
+        QCOMPARE(h.local.writes, (QStringList { "host", "host 2" }));
+    }
+
     void quickFocusChanges()
     {
         // The fetch waits for the send, or it would bring back the old text

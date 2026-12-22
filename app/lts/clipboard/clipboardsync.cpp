@@ -146,6 +146,8 @@ void ClipboardSync::focusLost()
         // This replaces a waiting send: what gets copied now is not meant for the host yet
         m_Next = Action::Fetch;
         m_HostHashIsCurrent = false;
+        // Not when the fetch starts, which can be much later: whatever is copied here from now on is newer
+        m_FocusLostSequence = m_Local->sequence();
         runNext();
     }
 }
@@ -210,7 +212,7 @@ void ClipboardSync::send()
 void ClipboardSync::fetch()
 {
     if (m_Config.canFetch) {
-        m_RequestSequence = m_Local->sequence();
+        m_RequestSequence = m_FocusLostSequence;
         request(Action::Fetch);
     }
 }
@@ -332,6 +334,8 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
         text.replace(u'\n', QLatin1String("\r\n"));
         if (m_Local->write(text, m_RequestSequence)) {
             m_HandledSequence = m_Local->sequence();
+            // A waiting fetch may still replace this, as it isn't the user's copy
+            m_FocusLostSequence = *m_HandledSequence;
         }
         else if (m_Local->sequence() == m_RequestSequence) {
             // The clipboard was busy, so the text is still new next time

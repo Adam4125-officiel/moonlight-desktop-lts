@@ -140,8 +140,10 @@ private:
     Action m_Running = Action::None;
     Action m_Next = Action::None;
 
-    // The local clipboard as of the running request, and the last one that needs no more sending
+    // The local clipboard that the running request sends or may replace, the one when the focus was last lost,
+    // and the last one that needs no more sending
     quint32 m_RequestSequence = 0;
+    quint32 m_FocusLostSequence = 0;
     std::optional<quint32> m_HandledSequence;
 
     // Hashes of the host's last known text, and of text that was sent without knowing if it arrived
