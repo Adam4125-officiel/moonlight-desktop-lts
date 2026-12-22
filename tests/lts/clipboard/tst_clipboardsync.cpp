@@ -240,7 +240,15 @@ private slots:
         QCOMPARE(f.host->posts.size(), 1);
         QCOMPARE(f.local.writes.size(), 1);
 
-        // Not even if a clipboard tool rewrites it
+        // Not even if the host doesn't answer in between
+        f.host->getReply = Reply { Status::Failed, {} };
+        f.lose();
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+        f.host->getReply.reset();
+        f.lose();
+
+        // Nor if a clipboard tool rewrites it
         f.local.copy("two");
         f.gain();
         QCOMPARE(f.host->posts.size(), 1);
@@ -597,8 +605,16 @@ private slots:
         QCOMPARE(f.host->posts, QByteArrayList { "new" });
         QVERIFY(f.local.writes.isEmpty());
 
+        // A waiting fetch is dropped when the user is back on the host
+        int gets = f.host->gets;
+        f.local.copy("newer");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.sync->focusGained();
+        f.settle();
+        QCOMPARE(f.host->gets, gets);
+
         // Many changes don't pile up
-        const int gets = f.host->gets;
         for (int i = 0; i < 20; i++) {
             f.sync->focusGained();
             f.sync->focusLost();
