@@ -108,6 +108,7 @@ jobs:
           aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
 
       - name: Unit tests
+        timeout-minutes: 10
         shell: cmd
         run: |
           set "PATH=%QT_PATH%;%PATH%"
