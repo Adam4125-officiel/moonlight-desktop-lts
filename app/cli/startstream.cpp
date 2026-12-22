@@ -1,6 +1,7 @@
 #include "startstream.h"
 #include "backend/computermanager.h"
 #include "backend/computerseeker.h"
+#include "lts/hosttext/hosttext.h" // moonlight-lts:
 #include "streaming/session.h"
 
 #include <QPointer>
@@ -191,7 +192,7 @@ public:
     int getAppIndex() const
     {
         for (int i = 0; i < m_Computer->appList.length(); i++) {
-            if (m_Computer->appList[i].name.toLower() == m_AppName.toLower()) {
+            if (m_Computer->appList[i].name.toLower() == HostText::plain(m_AppName).toLower()) { // moonlight-lts:
                 return i;
             }
         }

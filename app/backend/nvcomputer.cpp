@@ -1,6 +1,7 @@
 #include "nvcomputer.h"
 #include "nvapp.h"
 #include "settings/compatfetcher.h"
+#include "lts/hosttext/hosttext.h" // moonlight-lts:
 
 #include <QUdpSocket>
 #include <QTcpSocket>
@@ -49,6 +50,14 @@ NvComputer::NvComputer(QSettings& settings)
                                     settings.value(SER_MANUALPORT, QVariant(DEFAULT_HTTP_PORT)).toUInt());
     this->serverCert = QSslCertificate(settings.value(SER_SRVCERT).toByteArray());
     this->isNvidiaServerSoftware = settings.value(SER_NVIDIASOFTWARE).toBool();
+
+    // moonlight-lts: Saved values may come from a host. A name the user typed stays as is.
+    if (!this->hasCustomName) {
+        this->name = HostText::plain(this->name);
+    }
+    this->uuid = HostText::plain(this->uuid);
+    this->localAddress.setAddress(HostText::plain(this->localAddress.address()));
+    this->remoteAddress.setAddress(HostText::plain(this->remoteAddress.address()));
 
     int appCount = settings.beginReadArray(SER_APPLIST);
     this->appList.reserve(appCount);
@@ -141,12 +150,12 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
     this->serverCert = http.serverCert();
 
     this->hasCustomName = false;
-    this->name = NvHTTP::getXmlString(serverInfo, "hostname");
+    this->name = HostText::plain(NvHTTP::getXmlString(serverInfo, "hostname")); // moonlight-lts:
     if (this->name.isEmpty()) {
         this->name = "UNKNOWN";
     }
 
-    this->uuid = NvHTTP::getXmlString(serverInfo, "uniqueid");
+    this->uuid = HostText::plain(NvHTTP::getXmlString(serverInfo, "uniqueid")); // moonlight-lts:
     QString newMacString = NvHTTP::getXmlString(serverInfo, "mac");
     QStringList macOctets = newMacString.split(':');
     if (macOctets.size() == 6) {
@@ -192,7 +201,7 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
     });
 
     // We can get an IPv4 loopback address if we're using the GS IPv6 Forwarder
-    this->localAddress = NvAddress(NvHTTP::getXmlString(serverInfo, "LocalIP"), http.httpPort());
+    this->localAddress = NvAddress(HostText::plain(NvHTTP::getXmlString(serverInfo, "LocalIP")), http.httpPort()); // moonlight-lts:
     if (this->localAddress.address().startsWith("127.")) {
         this->localAddress = NvAddress();
     }
@@ -209,7 +218,7 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
         this->externalPort = http.httpPort();
     }
 
-    QString remoteAddress = NvHTTP::getXmlString(serverInfo, "ExternalIP");
+    QString remoteAddress = HostText::plain(NvHTTP::getXmlString(serverInfo, "ExternalIP")); // moonlight-lts:
     if (!remoteAddress.isEmpty()) {
         this->remoteAddress = NvAddress(remoteAddress, this->externalPort);
     }

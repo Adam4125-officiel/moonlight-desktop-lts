@@ -1,0 +1,40 @@
+name: LTS upstream watch
+
+# Opens one issue per new upstream release, security advisory or dependency release, and a reminder when a sync is due.
+on:
+  schedule:
+    - cron: '43 4 * * 2'  # Tuesdays 04:43 UTC
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the issues instead of opening them
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: lts-upstream-watch  # two parallel runs could open duplicate issues
+
+jobs:
+  watch:
+    if: github.repository == 'Adam4125-officiel/moonlight-desktop-lts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: master
+          fetch-depth: 0  # containment and drift need the full history
+          persist-credentials: false
+
+      - name: Self-test
+        run: python3 -I scripts/lts/upstream-watch-selftest.py
+
+      - name: Watch upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: python3 -I scripts/lts/upstream-watch.py
