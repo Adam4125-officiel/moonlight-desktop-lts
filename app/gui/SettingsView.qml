@@ -1444,6 +1444,23 @@ Flickable {
                                   qsTr("NOTE: Due to a bug in GeForce Experience, this option may not work properly if your host PC has multiple monitors.")
                 }
 
+                // moonlight-lts
+                CheckBox {
+                    hoverEnabled: true
+                    width: parent.width
+                    text: qsTr("Move the mouse to the new screen when switching monitors")
+                    font.pointSize: 12
+                    checked: StreamingPreferences.moveMouseToNewMonitor
+                    onCheckedChanged: {
+                        StreamingPreferences.moveMouseToNewMonitor = checked
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 10000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Without this, the host's mouse cursor stays on the old screen, where you can't see it. It works with Sunshine and Apollo hosts.")
+                }
+
                 Row {
                     spacing: 5
                     width: parent.width

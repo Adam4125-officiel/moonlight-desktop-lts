@@ -27,6 +27,11 @@
 
 void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
 {
+    // moonlight-lts: the menu shows what is on and off, and some of these end its use
+    if (combo != KeyComboStreamMenu && combo != KeyComboServerCommands) {
+        closeStreamMenu();
+    }
+
     switch (combo) {
     case KeyComboQuit:
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
@@ -188,7 +193,14 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
     case KeyComboServerCommands:
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                     "Detected server commands combo");
-        m_ServerCommands.toggle();
+        toggleStreamMenu(false, StreamMenuModel::Page::ServerCommands);
+        break;
+
+    // moonlight-lts
+    case KeyComboStreamMenu:
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Detected stream menu combo");
+        toggleStreamMenu(false, StreamMenuModel::Page::Main);
         break;
 
     default:
@@ -209,10 +221,8 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
         return;
     }
 
-    // moonlight-lts: the list of server commands takes some keys while it is open
-    if (m_ServerCommands.handleKeyEvent(event)) {
-        return;
-    }
+    // moonlight-lts: the menu takes all keys while it is open, but the combos below still work
+    const bool keyStaysHere = handleMenuKey(event);
 
     // Check for our special key combos
     if ((event->state == SDL_PRESSED) &&
@@ -243,6 +253,11 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
                 return;
             }
         }
+    }
+
+    // moonlight-lts
+    if (keyStaysHere) {
+        return;
     }
 
     // Set modifier flags
@@ -529,6 +544,11 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     // Track the key state so we always know which keys are down
     if (event->state == SDL_PRESSED) {
         m_KeysDown.insert(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
+
+        // moonlight-lts
+        if (CursorMove::isSwitchKey(keyCode, modifiers)) {
+            monitorSwitchRequested();
+        }
     }
     else {
         m_KeysDown.remove(MAKE_KEYPRESS_STATE(keyCode, modifiers, flags));
@@ -543,6 +563,8 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
 
 void SdlInputHandler::raiseAllKeys()
 {
+    m_StreamMenu.releaseHostKeys(); // moonlight-lts
+
     if (m_KeysDown.isEmpty()) {
         return;
     }

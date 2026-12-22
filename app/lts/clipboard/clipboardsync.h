@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 
 // Text clipboard sync with an Apollo host, over GET and POST /actions/clipboard?type=text on HTTPS.
 //
@@ -115,6 +116,23 @@ public:
     void focusLost();
     void processReplies();
 
+    // For the stream menu. Unlike the automatic sync, these always replace the text on the other side.
+    enum class ManualResult
+    {
+        Sent,
+        Fetched,
+        NoText, // No text there, too much of it, or text that must not leave this PC
+        Failed
+    };
+
+    bool canSend() const { return m_Config.enabled && m_Config.canSend; }
+    bool canFetch() const { return m_Config.enabled && m_Config.canFetch; }
+    void sendNow();
+    void fetchNow();
+
+    // How the last of these ended, once. Ask after each call of sendNow() and processReplies().
+    std::optional<ManualResult> takeManualResult() { return std::exchange(m_ManualResult, std::nullopt); }
+
     // Both give the form that is compared: no CR before LF, nothing after a NUL, no byte order mark
     static QByteArray toUtf8(const QString& text);
     static QString fromUtf8(const QByteArray& utf8); // Empty if it isn't valid
@@ -139,6 +157,11 @@ private:
 
     Action m_Running = Action::None;
     Action m_Next = Action::None;
+
+    // Whether the user asked for them. A focus change can replace the next one, which then has no result.
+    bool m_RunningIsManual = false;
+    bool m_NextIsManual = false;
+    std::optional<ManualResult> m_ManualResult;
 
     // The local clipboard as of the running request, and the last one that needs no more sending
     quint32 m_RequestSequence = 0;

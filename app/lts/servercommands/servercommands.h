@@ -1,28 +1,37 @@
 #pragma once
 
-#include "servercommandmenu.h"
+#include "SDL_compat.h"
 
 #include <QSharedPointer>
+#include <QString>
+#include <QStringList>
 
+#include <functional>
 #include <memory>
 
 class NvComputer;
 
-namespace Overlay {
-class OverlayManager;
-}
-
 // Pushed as SDL_USEREVENT. It never carries a pointer, so it can be dropped at any time.
 #define SDL_CODE_SERVER_COMMANDS 300
 
-// Lets the user run an Apollo host's server commands while streaming.
+// Gets the list of an Apollo host's server commands and runs them while streaming. The stream menu shows them.
 //
 // Everything here runs on the thread of the SDL event loop. The network requests run on the global thread
 // pool and only share an object that outlives us, so this can be destroyed while they are running.
 class ServerCommands
 {
 public:
-    ServerCommands(QSharedPointer<NvComputer> computer, Overlay::OverlayManager& overlayManager);
+    // Called from handleUserEvent()
+    struct Callbacks
+    {
+        // Either the names in the host's order or, if there are none, the reason
+        std::function<void(const QStringList& names, const QString& error)> loaded;
+
+        // The result of run()
+        std::function<void(const QString& message)> sent;
+    };
+
+    ServerCommands(QSharedPointer<NvComputer> computer, Callbacks callbacks);
     ~ServerCommands();
 
     ServerCommands(const ServerCommands&) = delete;
@@ -31,36 +40,29 @@ public:
     // Whether the shortcut exists at all. If not, the host must get it like any other key.
     bool isAvailable() const { return m_Available; }
 
-    // Opens or closes the list
-    void toggle();
+    // Whether the host is known to have commands that this device may run
+    bool hasCommands() const;
 
-    // Returns true if the host must not see this event
-    bool handleKeyEvent(const SDL_KeyboardEvent* event);
+    // Commands are sent by index, so load the list each time before showing it
+    void load();
+    void cancelLoading();
+
+    // The label is only for the message about the result. Returns false if the last command is still being sent.
+    bool run(int index, const QString& label);
 
     // Handles SDL_CODE_SERVER_COMMANDS
-    void handleUserEvent(const SDL_UserEvent* event);
+    void handleUserEvent();
 
 private:
     struct Shared;
     struct Result;
 
-    void open();
-    void run(int index);
     void handleResult(const Result& result);
-    void showText(const QString& text);
-    void showMessage(const QString& text);
-    void hideOverlay();
 
     QSharedPointer<NvComputer> m_Computer;
-    Overlay::OverlayManager& m_OverlayManager;
+    Callbacks m_Callbacks;
     bool m_Available;
-
-    ServerCommandMenu m_Menu;
     bool m_Sending = false;
-
-    // Set while a message is shown
-    quint32 m_MessageId = 0;
-    SDL_TimerID m_MessageTimer = 0;
 
     std::shared_ptr<Shared> m_Shared;
 };

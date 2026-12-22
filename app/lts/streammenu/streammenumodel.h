@@ -62,11 +62,10 @@ struct StreamMenuConfig
     bool fetchClipboard = false;
     bool quitGame = false;
     bool windowControls = false; // Full screen, minimize, release input, system keys
-    bool cursorToggle = false;
     bool controllerQuitCombo = true;
 
     bool statisticsShown = false;
-    bool desktopMouse = false;
+    bool desktopMouse = false; // Some entries only work in this mode
     bool fullScreen = false;
     bool pointerLocked = false;
     bool keyboardGrabbed = false;
@@ -129,7 +128,8 @@ public:
     Result handleInput(Input input, int digit = -1);
 
     // The lists that were loaded. Ignored if their page isn't waiting for them anymore.
-    void setServerCommands(const QStringList& names);
+    // The error is shown if there are no names.
+    void setServerCommands(const QStringList& names, const QString& error = QString());
     // An empty list means that it couldn't be loaded, and gives "Monitor 1" to "Monitor 4" with actions 0 to 3
     void setMonitors(const QVector<StreamMenuMonitor>& monitors);
 
@@ -155,6 +155,7 @@ private:
         QVector<Entry> entries;
         int selected = 0;
         bool loading = false;
+        QString message; // Instead of entries
     };
 
     void push(Page page);

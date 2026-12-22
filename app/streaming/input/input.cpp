@@ -33,7 +33,10 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_DragTimer(0),
       m_DragButton(0),
       m_NumFingersDown(0),
-      m_ServerCommands(Session::get()->m_Computer, Session::get()->getOverlayManager()) // moonlight-lts
+      // moonlight-lts
+      m_StreamMenu(Session::get()->m_Computer, Session::get()->getOverlayManager()),
+      m_MoveMouseToNewMonitor(prefs.moveMouseToNewMonitor),
+      m_QuitAppAfter(prefs.quitAppAfter)
 {
     // System keys are always captured when running without a DE
     if (!WMUtils::isRunningDesktopEnvironment()) {
@@ -140,7 +143,13 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboServerCommands].keyCombo = KeyComboServerCommands;
     m_SpecialKeyCombos[KeyComboServerCommands].keyCode = SDLK_r;
     m_SpecialKeyCombos[KeyComboServerCommands].scanCode = SDL_SCANCODE_R;
-    m_SpecialKeyCombos[KeyComboServerCommands].enabled = m_ServerCommands.isAvailable();
+    m_SpecialKeyCombos[KeyComboServerCommands].enabled = m_StreamMenu.isAvailable() && m_StreamMenu.serverCommands().isAvailable();
+
+    // moonlight-lts: O is also the same key on those three
+    m_SpecialKeyCombos[KeyComboStreamMenu].keyCombo = KeyComboStreamMenu;
+    m_SpecialKeyCombos[KeyComboStreamMenu].keyCode = SDLK_o;
+    m_SpecialKeyCombos[KeyComboStreamMenu].scanCode = SDL_SCANCODE_O;
+    m_SpecialKeyCombos[KeyComboStreamMenu].enabled = m_StreamMenu.isAvailable();
 
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     m_OldIgnoreDevicesExcept = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT);
@@ -275,10 +284,13 @@ SdlInputHandler::~SdlInputHandler()
 void SdlInputHandler::setWindow(SDL_Window *window)
 {
     m_Window = window;
+    m_StreamMenu.setWindow(window); // moonlight-lts
 }
 
 void SdlInputHandler::notifyFocusLost()
 {
+    closeStreamMenu(); // moonlight-lts
+
     // Release mouse cursor when another window is activated (e.g. by using ALT+TAB).
     // This lets user to interact with our window's title bar and with the buttons in it.
     // Doing this while the window is full-screen breaks the transition out of FS

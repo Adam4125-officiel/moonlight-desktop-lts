@@ -1,3 +1,4 @@
+#include "lts/streammenu/cursormove.h"
 #include "lts/streammenu/hostkeys.h"
 #include "lts/streammenu/inputgate.h"
 #include "lts/streammenu/menulabel.h"
@@ -28,7 +29,7 @@ private:
     {
         StreamMenuConfig config;
         config.hostKeys = config.monitors = config.serverCommands = config.sendClipboard = config.fetchClipboard = true;
-        config.quitGame = config.windowControls = config.cursorToggle = true;
+        config.quitGame = config.windowControls = config.desktopMouse = true;
         return config;
     }
 
@@ -299,6 +300,21 @@ private slots:
         QCOMPARE(int(result.action), int(MenuAction::RunServerCommand));
         QCOMPARE(result.value, 1);
         QCOMPARE(result.label, QStringLiteral("Name 1"));
+    }
+
+    void serverCommandsFail()
+    {
+        Model model;
+        model.open(fullConfig());
+        pick(model, QStringLiteral("Server commands"));
+        model.setServerCommands({}, QStringLiteral("The PC has no server commands"));
+        QVERIFY(!model.isLoading());
+        for (Input input : { Input::Select, Input::Down, Input::Up, Input::NextPage, Input::PreviousPage, Input::Digit }) {
+            QVERIFY(!model.handleInput(input, 1).closed);
+        }
+        QCOMPARE(model.text(), QStringLiteral("Server commands\nThe PC has no server commands\nEsc: back"));
+        QVERIFY(!model.handleInput(Input::Back).closed);
+        QVERIFY(model.isOn(Page::Main));
     }
 
     void lateListIsIgnored()
@@ -685,6 +701,43 @@ private slots:
         // Pushed while opening
         gate.open(state);
         QCOMPARE(at(-32768, 0), int(Step::None));
+    }
+
+    void cursorMove()
+    {
+        CursorMove move;
+        QVERIFY(!move.hdrModeReceived(1000)); // The one at the start of the stream
+
+        move.switchRequested(2000);
+        QVERIFY(move.hdrModeReceived(2300));
+        QVERIFY(!move.hdrModeReceived(2400));
+
+        // Two fast switches with one restart: the rest expires
+        move.switchRequested(3000);
+        move.switchRequested(3100);
+        QVERIFY(move.hdrModeReceived(3500));
+        QVERIFY(!move.hdrModeReceived(3100 + CursorMove::TIMEOUT_MS + 1));
+
+        // The host never switched
+        move.switchRequested(50000);
+        QVERIFY(!move.hdrModeReceived(50000 + CursorMove::TIMEOUT_MS + 1));
+        QVERIFY(!move.hdrModeReceived(50001));
+
+        // The time wraps around
+        move.switchRequested(0xFFFFFFF0u);
+        QVERIFY(move.hdrModeReceived(0x10u));
+    }
+
+    void cursorMoveKeys()
+    {
+        const char all = MODIFIER_CTRL | MODIFIER_ALT | MODIFIER_SHIFT;
+        for (int i = 0; i < 13; i++) {
+            const HostKeyEvent event = hostKeysDown(hostKeysForMonitor(i)).last();
+            QVERIFY(CursorMove::isSwitchKey(event.keyCode, event.modifiers));
+        }
+        QVERIFY(!CursorMove::isSwitchKey(0x6F, all));
+        QVERIFY(!CursorMove::isSwitchKey(0x7D, all));
+        QVERIFY(!CursorMove::isSwitchKey(0x70, MODIFIER_CTRL | MODIFIER_ALT));
     }
 
     void touches()

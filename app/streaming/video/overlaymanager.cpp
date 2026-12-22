@@ -114,6 +114,19 @@ void OverlayManager::setOverlayState(OverlayType type, bool enabled)
     }
 }
 
+// moonlight-lts: the font isn't locked, but only the main thread uses the one of this overlay
+void OverlayManager::setOverlayFontSize(OverlayType type, int fontSize)
+{
+    SDL_assert(type == OverlayType::OverlayServerCommands);
+    if (m_Overlays[type].fontSize != fontSize) {
+        m_Overlays[type].fontSize = fontSize;
+        if (m_Overlays[type].font != nullptr) {
+            TTF_CloseFont(m_Overlays[type].font);
+            m_Overlays[type].font = nullptr;
+        }
+    }
+}
+
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 {
     return m_Overlays[type].color;
@@ -165,6 +178,8 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
                                       m_Overlays[type].color,
                                       {0, 0, 0, 255},
                                       4,
+                                      // moonlight-lts: the menu's larger font at 1440p and 4K needs more room
+                                      type == OverlayType::OverlayServerCommands && m_Overlays[type].fontSize > 28 ? 2048 :
                                       1024)
             : nullptr);
 

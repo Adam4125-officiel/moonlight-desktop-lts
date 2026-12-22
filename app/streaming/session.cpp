@@ -217,6 +217,12 @@ void Session::clConnectionStatusUpdate(int connectionStatus)
 
 void Session::clSetHdrMode(bool enabled)
 {
+    // moonlight-lts
+    SDL_Event hdrModeEvent = {};
+    hdrModeEvent.type = SDL_USEREVENT;
+    hdrModeEvent.user.code = SDL_CODE_HOST_HDR_MODE;
+    SDL_PushEvent(&hdrModeEvent);
+
     // If we're in the process of recreating our decoder when we get
     // this callback, we'll drop it. The main thread will make the
     // callback when it finishes creating the new decoder.
@@ -1324,7 +1330,7 @@ private:
         // Only quit the running app if our session terminated gracefully
         bool shouldQuit =
                 !m_Session->m_UnexpectedTermination &&
-                m_Session->m_Preferences->quitAppAfter;
+                (m_Session->m_Preferences->quitAppAfter || m_Session->m_QuitAppAfterStream); // moonlight-lts
 
         // The video decoder must already be destroyed, since it could
         // try to interact with APIs that can only be called between
@@ -2200,12 +2206,18 @@ void Session::exec()
                 break;
             // moonlight-lts
             case SDL_CODE_SERVER_COMMANDS:
-                m_InputHandler->serverCommands().handleUserEvent(&event.user);
+            case SDL_CODE_STREAM_MENU:
+                m_InputHandler->streamMenu().handleUserEvent(&event.user);
+                break;
+            // moonlight-lts
+            case SDL_CODE_HOST_HDR_MODE:
+                m_InputHandler->handleHostHdrMode();
                 break;
             // moonlight-lts
             case SDL_CODE_CLIPBOARD:
                 if (m_ClipboardSync) {
                     m_ClipboardSync->processReplies();
+                    m_InputHandler->streamMenu().showClipboardResult(m_ClipboardSync->takeManualResult());
                 }
                 break;
             case SDL_CODE_MOUSE_EMULATION_TICK:
@@ -2417,7 +2429,7 @@ void Session::exec()
 
             // moonlight-lts: the new renderer doesn't have this overlay yet, and it must not stay
             // invisible while its keys work
-            m_OverlayManager.setOverlayTextUpdated(Overlay::OverlayServerCommands);
+            m_InputHandler->streamMenu().redraw();
 
             // Request an IDR frame to complete the reset
             LiRequestIdrFrame();

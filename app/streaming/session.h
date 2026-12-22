@@ -128,6 +128,10 @@ public:
 
     void setShouldExit(bool quitHostApp = false);
 
+    // moonlight-lts: for the stream menu
+    ClipboardSync* clipboardSync() { return m_ClipboardSync.get(); }
+    void quitAppAfterStream() { m_QuitAppAfterStream = true; }
+
 signals:
     void stageStarting(QString stage);
 
@@ -267,6 +271,7 @@ private:
     QStringList m_LaunchWarnings;
     bool m_ShouldExit;
     std::unique_ptr<ClipboardSync> m_ClipboardSync; // moonlight-lts: null unless turned on and allowed
+    bool m_QuitAppAfterStream = false; // moonlight-lts: like the quitAppAfter setting, but only for this stream
 
     bool m_AsyncConnectionSuccess;
     int m_PortTestResults;

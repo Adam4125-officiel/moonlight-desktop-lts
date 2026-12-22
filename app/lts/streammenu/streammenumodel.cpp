@@ -167,12 +167,12 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::moreEntries() const
     if (m_Config.hostKeys) {
         entries.append({ MenuAction::TypeClipboard, QStringLiteral("Type the clipboard text"), shortcut('V') });
     }
-    if (m_Config.cursorToggle) {
+    if (m_Config.desktopMouse) {
         entries.append({ MenuAction::ToggleCursor, QStringLiteral("Show or hide the cursor"), shortcut('C') });
+        entries.append({ MenuAction::TogglePointerLock,
+                         m_Config.pointerLocked ? QStringLiteral("Let the mouse leave") : QStringLiteral("Keep the mouse inside"),
+                         shortcut('L') });
     }
-    entries.append({ MenuAction::TogglePointerLock,
-                     m_Config.pointerLocked ? QStringLiteral("Let the mouse leave") : QStringLiteral("Keep the mouse inside"),
-                     shortcut('L') });
     if (m_Config.windowControls) {
         entries.append({ MenuAction::ToggleKeyboardGrab,
                          m_Config.keyboardGrabbed ? QStringLiteral("Keep system keys here") : QStringLiteral("Send system keys"),
@@ -192,7 +192,7 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::confirmQuitEntries() const
     };
 }
 
-void StreamMenuModel::setServerCommands(const QStringList& names)
+void StreamMenuModel::setServerCommands(const QStringList& names, const QString& error)
 {
     if (!isOn(Page::ServerCommands) || !isLoading()) {
         return;
@@ -200,6 +200,7 @@ void StreamMenuModel::setServerCommands(const QStringList& names)
 
     OpenPage& page = m_Pages.last();
     page.loading = false;
+    page.message = names.isEmpty() ? error : QString();
     for (int i = 0; i < names.size(); i++) {
         page.entries.append({ MenuAction::RunServerCommand,
                               menuLabel(names.at(i), QStringLiteral("Command ") + QString::number(i + 1)), QString(), i });
@@ -396,6 +397,9 @@ QString StreamMenuModel::text() const
     if (page.loading) {
         text += QStringLiteral("\nLoading...");
     }
+    if (!page.message.isEmpty()) {
+        text += QLatin1Char('\n') + page.message;
+    }
 
     int number = 1;
     for (int i = first; i < count && i < first + rows; i++) {
@@ -428,12 +432,15 @@ QString StreamMenuModel::text() const
     if (pages > 1) {
         text += QStringLiteral("Left/Right: page  ");
     }
+    if (count > 0) {
+        text += m_Config.usesController ? QStringLiteral("A: select  ") : QStringLiteral("Enter: select  ");
+    }
     const bool isRoot = m_Pages.size() == 1;
     if (m_Config.usesController) {
-        text += isRoot ? QStringLiteral("A: select  B: close") : QStringLiteral("A: select  B: back");
+        text += isRoot ? QStringLiteral("B: close") : QStringLiteral("B: back");
     }
     else {
-        text += isRoot ? QStringLiteral("Enter: select  Esc: close") : QStringLiteral("Enter: select  Esc: back");
+        text += isRoot ? QStringLiteral("Esc: close") : QStringLiteral("Esc: back");
     }
     return text;
 }

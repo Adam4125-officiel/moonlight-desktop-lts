@@ -151,6 +151,7 @@ public:
     Q_PROPERTY(bool swapMouseButtons MEMBER swapMouseButtons NOTIFY mouseButtonsChanged)
     Q_PROPERTY(bool muteOnFocusLoss MEMBER muteOnFocusLoss NOTIFY muteOnFocusLossChanged)
     Q_PROPERTY(bool backgroundGamepad MEMBER backgroundGamepad NOTIFY backgroundGamepadChanged)
+    Q_PROPERTY(bool moveMouseToNewMonitor MEMBER moveMouseToNewMonitor NOTIFY moveMouseToNewMonitorChanged) // moonlight-lts
     Q_PROPERTY(bool reverseScrollDirection MEMBER reverseScrollDirection NOTIFY reverseScrollDirectionChanged)
     Q_PROPERTY(bool swapFaceButtons MEMBER swapFaceButtons NOTIFY swapFaceButtonsChanged)
     Q_PROPERTY(bool keepAwake MEMBER keepAwake NOTIFY keepAwakeChanged)
@@ -188,6 +189,7 @@ public:
     bool swapMouseButtons;
     bool muteOnFocusLoss;
     bool backgroundGamepad;
+    bool moveMouseToNewMonitor; // moonlight-lts
     bool reverseScrollDirection;
     bool swapFaceButtons;
     bool keepAwake;
@@ -238,6 +240,7 @@ signals:
     void mouseButtonsChanged();
     void muteOnFocusLossChanged();
     void backgroundGamepadChanged();
+    void moveMouseToNewMonitorChanged(); // moonlight-lts
     void reverseScrollDirectionChanged();
     void swapFaceButtonsChanged();
     void captureSysKeysModeChanged();

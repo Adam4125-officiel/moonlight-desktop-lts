@@ -13,11 +13,13 @@ unix: QMAKE_CXXFLAGS += $$system(pkg-config --cflags sdl2)
 DEFINES += SDL_MAIN_HANDLED
 
 HEADERS += \
+    $$APP/lts/streammenu/cursormove.h \
     $$APP/lts/streammenu/hostkeys.h \
     $$APP/lts/streammenu/inputgate.h \
     $$APP/lts/streammenu/menulabel.h \
     $$APP/lts/streammenu/streammenumodel.h
 SOURCES += \
+    $$APP/lts/streammenu/cursormove.cpp \
     $$APP/lts/streammenu/hostkeys.cpp \
     $$APP/lts/streammenu/inputgate.cpp \
     $$APP/lts/streammenu/menulabel.cpp \

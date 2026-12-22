@@ -819,6 +819,100 @@ private slots:
             }
         }
     }
+
+    // From the stream menu: these replace the text even where the automatic sync sees no reason to
+    void manual()
+    {
+        using Result = ClipboardSync::ManualResult;
+
+        Fixture f;
+        f.local.copy("one");
+        f.host->text = "host";
+        f.gain();
+        QVERIFY(!f.sync->takeManualResult());
+
+        f.sync->sendNow();
+        f.settle();
+        QCOMPARE(f.host->posts, (QByteArrayList { "one", "one" }));
+        QVERIFY(f.sync->takeManualResult() == Result::Sent);
+        QVERIFY(!f.sync->takeManualResult());
+
+        f.sync->fetchNow();
+        f.settle();
+        QCOMPARE(f.local.writes, QStringList { "one" });
+        QVERIFY(f.sync->takeManualResult() == Result::Fetched);
+
+        f.host->text.clear();
+        f.sync->fetchNow();
+        f.settle();
+        QVERIFY(f.sync->takeManualResult() == Result::NoText);
+
+        f.host->getReply = Reply { Status::Failed, {} };
+        f.sync->fetchNow();
+        f.settle();
+        QVERIFY(f.sync->takeManualResult() == Result::Failed);
+
+        // Without a request
+        f.local.copyOther();
+        f.sync->sendNow();
+        QVERIFY(f.jobs.empty());
+        QVERIFY(f.sync->takeManualResult() == Result::NoText);
+        f.local.busy = true;
+        f.sync->sendNow();
+        QVERIFY(f.sync->takeManualResult() == Result::Failed);
+        QCOMPARE(f.host->posts.size(), 2);
+
+        // The automatic sync goes on as before
+        f.local.busy = false;
+        f.host->getReply.reset();
+        f.local.copy("two");
+        f.gain();
+        QCOMPARE(f.host->posts.last(), QByteArray("two"));
+        QVERIFY(!f.sync->takeManualResult());
+    }
+
+    void manualFetchBeforeTheFirstFocus()
+    {
+        Fixture f;
+        f.host->text = "host";
+        f.sync->fetchNow();
+        f.settle();
+        QCOMPARE(f.local.writes, QStringList { "host" });
+    }
+
+    void manualWaitsForRunningRequest()
+    {
+        using Result = ClipboardSync::ManualResult;
+
+        Fixture f;
+        f.host->text = "host";
+        f.sync->focusLost();
+        f.sync->fetchNow();
+        QCOMPARE(f.jobs.size(), size_t(1));
+        f.step();
+        QVERIFY(!f.sync->takeManualResult());
+        f.step();
+        QVERIFY(f.sync->takeManualResult() == Result::Fetched);
+    }
+
+    void manualNeedsPermission()
+    {
+        Fixture f({ true, false, false });
+        QVERIFY(!f.sync->canSend() && !f.sync->canFetch());
+        f.local.copy("one");
+        f.sync->sendNow();
+        f.sync->fetchNow();
+        QVERIFY(f.jobs.empty());
+
+        // The host refuses it after all
+        Fixture g;
+        g.host->postReply = Reply { Status::Denied, {} };
+        g.local.copy("one");
+        g.sync->sendNow();
+        g.settle();
+        QVERIFY(g.sync->takeManualResult() == ClipboardSync::ManualResult::Failed);
+        QVERIFY(!g.sync->canSend() && g.sync->canFetch());
+    }
 };
 
 QTEST_GUILESS_MAIN(ClipboardSyncTest)
