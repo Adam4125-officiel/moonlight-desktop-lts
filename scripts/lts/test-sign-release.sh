@@ -36,7 +36,7 @@ openssl genpkey -algorithm ed448 -out ed448.pem 2>/dev/null
 primary=$("$sign" pubkey --key primary.pem)
 # Git Bash can't read a key from stdin
 stdin_key=-
-[[ "$OSTYPE" != msys ]] || stdin_key=recovery.pem
+! command -v cygpath > /dev/null || stdin_key=recovery.pem
 recovery=$("$sign" pubkey --key $stdin_key < recovery.pem)
 other=$("$sign" pubkey --key other.pem)
 head -c 300000 /dev/urandom > setup.exe
@@ -52,7 +52,7 @@ reject 'not the expected one' sign --key primary.pem --installer setup.exe --ver
 reject 'not the expected one' sign --key primary.pem --installer setup.exe --version 1.2.3 --expect-pubkey '' --out no.sig
 reject 'not an Ed25519 key' sign --key ed448.pem --installer setup.exe --version 1.2.3 --out no.sig
 reject 'cannot read the private key' sign --key setup.exe --installer setup.exe --version 1.2.3 --out no.sig
-[[ "$OSTYPE" == msys ]] || reject 'cannot read the private key' sign --key - --installer setup.exe --version 1.2.3 --out no.sig
+command -v cygpath > /dev/null || reject 'cannot read the private key' sign --key - --installer setup.exe --version 1.2.3 --out no.sig
 [[ ! -e no.sig ]] || fail "a refused signature left a file"
 
 # The private key must not show up in the output, not even when tracing

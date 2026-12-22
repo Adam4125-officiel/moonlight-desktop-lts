@@ -90,7 +90,7 @@ write_message() {
 load_key() {
   [[ -n "$key" ]] || die "--key is required"
   if [[ "$key" == - ]]; then
-    [[ "$OSTYPE" != msys ]] || die "--key - does not work in Git Bash, use a file"
+    ! command -v cygpath > /dev/null || die "--key - does not work in Git Bash, use a file"
     key_pem=$(cat)
   else
     [[ -f "$key" ]] || die "key file not found"
