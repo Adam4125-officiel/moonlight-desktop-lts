@@ -7,7 +7,7 @@ Keep this accurate enough for a cold restart.
 | 1 | Repos, rules, docs | done (2026-12-22) |
 | 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1) |
 | 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone**) | done: `v1.0.0-rc.1` published 2026-12-22, signature verified independently. Owner test passed 2026-12-22 |
-| 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | published in `v1.0.0-rc.2` (2026-12-22), owner test pending |
+| 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | published in `v1.0.0-rc.2` (2026-12-22). Owner test passed, except server commands and the password check (not tried) |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | done (2026-12-22, PR #3) |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | online, with the Apollo features |
 
@@ -30,22 +30,18 @@ install folder record (`FEATURE-updater.md`).
 
 ## Next
 
-**`v1.0.0-rc.2`** is published (2026-12-22, signature verified independently). The owner tests it (`TESTING.md`), starting with the
-update from inside rc.1.
-
-**`v1.0.0-rc.3`: approved by the owner on 2026-12-22, in progress.**
+**`v1.0.0-rc.3`** (owner requests of 2026-12-22):
 
 | Branch | What |
 |---|---|
-| `feat/stream-menu` (PR #19, reviewed and fixed, CI green; merge once rc.2 is tested) | One menu for every in-stream function: Ctrl+Alt+Shift+O, or Select+L1+R1+Y on a controller. Monitor switching shows the system's screen names if the host has the API below, else numbers |
-| `feat/metered-bitrate` (PR #18, reviewed, included in PR #19) | Lower bitrate, a quarter by default: never, on metered connections, or always (slow network) |
-| `feat/display-list` (apollo-lts PR #27, reviewed) | Host API to list monitors by name and switch to one. See the order below |
+| merged (PR #19) | Stream menu, monitor switching with names, the mouse follows, lower bitrate |
+| `feat/update-comfort` | Moonlight starts again by itself after an update; a "Check for updates" button in Settings |
+| `feat/free-mouse` | Leaving full screen with Ctrl+Alt+Shift+X frees the mouse; "Free the mouse" on the menu's first page |
+| wiki | One page with every shortcut while streaming, and the menu |
 
-Order agreed with the owner on 2026-12-22, so that host and client never change at the same time:
-
-1. The owner tests `v1.0.0-rc.2` and says it works.
-2. Then merge apollo-lts PR #27 and publish it as a release candidate (`rc` channel only). Its stable release needs a separate OK.
-3. Then `v1.0.0-rc.3`.
+1. apollo-lts: PR #27 (monitor names) plus links to this client in its web page, then a release candidate on its `rc` channel. The
+   owner agreed; its stable release needs a separate OK.
+2. Then tag `v1.0.0-rc.3`. Test again: server commands, a password from a password manager.
 
 Undecided: settings profiles.
 
