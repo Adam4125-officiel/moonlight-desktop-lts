@@ -31,7 +31,7 @@ private:
     {
         StreamMenuConfig config;
         config.hostKeys = config.monitors = config.serverCommands = config.sendClipboard = config.fetchClipboard = true;
-        config.quitGame = config.windowControls = config.desktopMouse = true;
+        config.quitGame = config.windowControls = config.desktopMouse = config.mouseCaptured = true;
         return config;
     }
 
@@ -144,7 +144,7 @@ private slots:
         Model model;
         model.open(StreamMenuConfig());
         const QString text = model.text();
-        for (const char* label : { "Monitor", "Server", "clipboard", "Send keys", "Full screen", "Minimize", "Quit" }) {
+        for (const char* label : { "Monitor", "Server", "clipboard", "Send keys", "Full screen", "Minimize", "Quit", "the mouse" }) {
             QVERIFY2(!text.contains(QLatin1String(label)), label);
         }
         for (const char* label : { "Resume", "statistics", "Mouse mode", "More", "Disconnect" }) {
@@ -152,7 +152,7 @@ private slots:
         }
 
         model.open(fullConfig());
-        for (const char* label : { "Monitor", "Server", "Send clipboard", "Get clipboard", "Send keys", "Full screen", "Minimize", "Quit" }) {
+        for (const char* label : { "Monitor", "Server", "Send clipboard", "Get clipboard", "Send keys", "Full screen", "Minimize", "Quit", "Free the mouse" }) {
             QVERIFY2(model.text().contains(QLatin1String(label)), label);
         }
         QVERIFY(!model.text().contains(QLatin1Char('/'))); // One page
@@ -308,10 +308,82 @@ private slots:
         model.open(fullConfig());
         pick(model, QStringLiteral("More"));
         QVERIFY(model.isOn(Page::More));
-        for (const char letter : { 'V', 'C', 'L', 'K', 'Z' }) {
+        for (const char letter : { 'V', 'C', 'L', 'K' }) {
             QVERIFY(model.text().contains(QStringLiteral("Ctrl+Alt+Shift+") + QLatin1Char(letter)));
         }
+        QVERIFY(!model.text().contains(QStringLiteral("Ctrl+Alt+Shift+Z")));
+        // Freeing the mouse is on the first page only
+        for (const char* label : { "Free the mouse", "Capture" }) {
+            QVERIFY2(!model.text().contains(QLatin1String(label)), label);
+        }
         checkSize(model);
+    }
+
+    // Right after "Resume", whatever else the host offers
+    void freeTheMouse_data()
+    {
+        QTest::addColumn<bool>("captured");
+        QTest::addColumn<QString>("label");
+        QTest::addColumn<int>("action");
+        QTest::newRow("captured") << true << "Free the mouse" << int(MenuAction::FreeMouse);
+        QTest::newRow("free") << false << "Capture the mouse" << int(MenuAction::CaptureMouse);
+    }
+
+    void freeTheMouse()
+    {
+        QFETCH(bool, captured);
+        QFETCH(QString, label);
+        QFETCH(int, action);
+
+        StreamMenuConfig config = fullConfig();
+        config.mouseCaptured = captured;
+        for (bool everything : { true, false }) {
+            config.hostKeys = config.monitors = config.serverCommands = everything;
+            config.sendClipboard = config.fetchClipboard = config.quitGame = everything;
+
+            Model model;
+            model.open(config);
+            const QString line = model.text().split(QLatin1Char('\n')).at(2);
+            QVERIFY2(line.startsWith(QStringLiteral("  1  ") + label), qPrintable(line));
+            QVERIFY2(line.endsWith(QStringLiteral(" Ctrl+Alt+Shift+Z")), qPrintable(line));
+            QCOMPARE(model.text().count(QStringLiteral("Ctrl+Alt+Shift+Z")), 1);
+
+            const auto result = model.handleInput(Input::Digit, 1);
+            QVERIFY(result.closed);
+            QCOMPARE(int(result.action), action);
+        }
+
+        // There is no controller combo for it
+        config.usesController = true;
+        Model model;
+        model.open(config);
+        model.handleInput(Input::Down);
+        QCOMPARE(selectedLine(model), QStringLiteral("> ") + label);
+        QCOMPARE(int(model.handleInput(Input::Select).action), action);
+
+        config.windowControls = false;
+        model.open(config);
+        QVERIFY(!model.text().contains(label));
+    }
+
+    // With everything, there is one entry more than there are digits
+    void digitsOfFullMenu()
+    {
+        Model model;
+        model.open(fullConfig());
+        QStringList numbered, others;
+        for (const QString& line : model.text().split(QLatin1Char('\n')).mid(1)) {
+            if (line.size() > 5) {
+                (line.at(2).isDigit() ? numbered : others).append(line.mid(line.at(2).isDigit() ? 2 : 5));
+            }
+        }
+        QCOMPARE(numbered.size(), 10);
+        QVERIFY2(numbered.last().startsWith(QStringLiteral("0  More...")), qPrintable(numbered.last()));
+        for (const char* label : { "Minimize", "Disconnect", "Quit the game" }) {
+            for (const QString& line : numbered) {
+                QVERIFY2(!line.contains(QLatin1String(label)), qPrintable(line));
+            }
+        }
     }
 
     // It must not say or do the same as Ctrl+Alt+Shift+E, which also quits the game
@@ -874,6 +946,100 @@ private slots:
         QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A0, 0x80A2, 0x8070 }));
         QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A0, 0x80A4, 0x8070 }));
         QVERIFY(!CursorMove::isSwitchKey(0x70, { 0x80A2, 0x80A4, 0x8070 }));
+    }
+
+    void mouseReleasedWhenFreed()
+    {
+        MouseGate gate;
+        QVERIFY(gate.release().isEmpty());
+
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, true));
+        gate.sent(SDL_BUTTON_LEFT, BUTTON_LEFT);
+        QCOMPARE(gate.release(), QVector<int> { BUTTON_LEFT });
+
+        // Only once, and the release of this PC neither reaches the host nor captures the mouse again
+        QVERIFY(gate.release().isEmpty());
+        QVERIFY(gate.handleButton(SDL_BUTTON_LEFT, false));
+
+        // The next click is a normal one
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, true));
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, false));
+    }
+
+    void mouseReleasedBeforeFreed()
+    {
+        MouseGate gate;
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, true));
+        gate.sent(SDL_BUTTON_LEFT, BUTTON_LEFT);
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, false));
+        QVERIFY(gate.release().isEmpty());
+
+        // A press that the host never got
+        QVERIFY(!gate.handleButton(SDL_BUTTON_RIGHT, true));
+        QVERIFY(gate.release().isEmpty());
+        QVERIFY(!gate.handleButton(SDL_BUTTON_RIGHT, false));
+    }
+
+    // With swapped buttons, the host has the other one down
+    void mouseButtonsSwapped()
+    {
+        MouseGate gate;
+        gate.sent(SDL_BUTTON_LEFT, BUTTON_RIGHT);
+        gate.sent(SDL_BUTTON_X1, BUTTON_X1);
+
+        QVector<int> released = gate.release();
+        std::sort(released.begin(), released.end());
+        QVector<int> expected { BUTTON_RIGHT, BUTTON_X1 };
+        std::sort(expected.begin(), expected.end());
+        QCOMPARE(released, expected);
+
+        QVERIFY(!gate.handleButton(SDL_BUTTON_RIGHT, false));
+        QVERIFY(gate.handleButton(SDL_BUTTON_LEFT, false));
+        QVERIFY(gate.handleButton(SDL_BUTTON_X1, false));
+    }
+
+    void mouseUpLost()
+    {
+        MouseGate gate;
+        gate.sent(SDL_BUTTON_LEFT, BUTTON_LEFT);
+        gate.release();
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, true));
+        QVERIFY(!gate.handleButton(SDL_BUTTON_LEFT, false));
+    }
+
+    void fullScreenCapture_data()
+    {
+        QTest::addColumn<bool>("fullScreen");
+        QTest::addColumn<bool>("gameMouse");
+        QTest::addColumn<bool>("captured");
+        QTest::addColumn<bool>("locked");
+        QTest::addColumn<int>("expected");
+
+        const auto row = [](const char* name, bool fullScreen, bool gameMouse, bool captured, bool locked,
+                            FullScreenCapture expected) {
+            QTest::newRow(name) << fullScreen << gameMouse << captured << locked << int(expected);
+        };
+        row("enter, game, free", true, true, false, false, FullScreenCapture::Capture);
+        row("enter, desktop, free", true, false, false, false, FullScreenCapture::Capture);
+        row("enter, desktop, free, locked", true, false, false, true, FullScreenCapture::Capture);
+        row("enter, captured", true, true, true, false, FullScreenCapture::Keep);
+        row("leave, game, captured", false, true, true, false, FullScreenCapture::Free);
+        row("leave, game, captured, locked", false, true, true, true, FullScreenCapture::Free);
+        row("leave, game, free", false, true, false, false, FullScreenCapture::Keep);
+        row("leave, desktop, captured", false, false, true, false, FullScreenCapture::Keep);
+        row("leave, desktop, free", false, false, false, false, FullScreenCapture::Keep);
+        row("leave, desktop, captured, locked", false, false, true, true, FullScreenCapture::Unlock);
+        row("leave, desktop, free, locked", false, false, false, true, FullScreenCapture::Unlock);
+    }
+
+    void fullScreenCapture()
+    {
+        QFETCH(bool, fullScreen);
+        QFETCH(bool, gameMouse);
+        QFETCH(bool, captured);
+        QFETCH(bool, locked);
+        QFETCH(int, expected);
+        QCOMPARE(int(captureAfterFullScreenChange(fullScreen, gameMouse, captured, locked)), expected);
     }
 
     void touches()

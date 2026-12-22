@@ -291,6 +291,7 @@ private:
     // moonlight-lts
     StreamMenu m_StreamMenu;
     KeyGate m_KeyGate;
+    MouseGate m_MouseGate;
     PadGate m_PadGates[MAX_GAMEPADS];
     TouchGate m_TouchGates[MAX_GAMEPADS];
     CursorMove m_CursorMove;

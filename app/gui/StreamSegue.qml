@@ -157,6 +157,12 @@ Item {
             hintText.text = qsTr("Tip:") + " " + qsTr("Press %1 to disconnect your session").arg(SdlGamepadKeyNavigation.getConnectedGamepads() > 0 ?
                                                   qsTr("Start+Select+L1+R1") : qsTr("Ctrl+Alt+Shift+Q"))
 
+            // moonlight-lts: the menu has everything, including how to get the mouse back. With a controller
+            // connected, the keyboard shortcut is still the one that someone at the mouse needs.
+            hintText.horizontalAlignment = Text.AlignHCenter
+            hintText.text += "\n" + qsTr("%1: menu").arg(SdlGamepadKeyNavigation.getConnectedGamepads() > 0 ?
+                                                  qsTr("Ctrl+Alt+Shift+O or Select+L1+R1+Y") : qsTr("Ctrl+Alt+Shift+O"))
+
             // Stop GUI gamepad usage now
             SdlGamepadKeyNavigation.disable()
 
@@ -168,7 +174,6 @@ Item {
 
             // moonlight-lts: say that the bitrate was lowered, without delaying the start
             if (session.ltsBitrateNotice) {
-                hintText.horizontalAlignment = Text.AlignHCenter
                 hintText.text = session.ltsBitrateNotice + "\n" + hintText.text
             }
 

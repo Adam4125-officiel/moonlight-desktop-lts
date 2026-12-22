@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/gui">
+        <file>LtsUpdateCheck.qml</file>
         <file>LtsUpdateDialog.qml</file>
     </qresource>
 </RCC>

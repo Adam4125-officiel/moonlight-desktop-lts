@@ -93,7 +93,9 @@ NavigableDialog {
                 default:
                     return qsTr("Installed version: %1").arg(dialog.updater.installedVersion) + "\n" +
                            qsTr("New version: %1").arg(dialog.updater.newVersion) + "\n\n" +
-                           qsTr("Moonlight closes to install the update. Open it again when the installer has finished.")
+                           (dialog.updater.restarts ?
+                                qsTr("Moonlight closes to install the update, and opens again when the installer has finished.") :
+                                qsTr("Moonlight closes to install the update. Open it again when the installer has finished."))
                 }
             }
         }

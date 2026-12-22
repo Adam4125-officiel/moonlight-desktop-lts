@@ -93,6 +93,7 @@ void UpdateDownloader::start(const QUrl& url, qint64 maxSize)
     m_MaxSize = maxSize;
     m_Received = 0;
     m_Redirects = 0;
+    m_RateLimited = false;
 
     if (!isAllowedUrl(url, false)) {
         fail(QStringLiteral("the URL is not allowed"));
@@ -168,6 +169,8 @@ bool UpdateDownloader::receive()
         fail(m_Reply->errorString());
         return false;
     default:
+        // GitHub uses both. We only ask for public things, so there is no other reason for a 403.
+        m_RateLimited = status == 403 || status == 429;
         fail(QStringLiteral("HTTP status %1").arg(status));
         return false;
     }

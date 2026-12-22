@@ -11,6 +11,7 @@ param(
 )
 
 . (Join-Path $PSScriptRoot 'installer-test-helpers.ps1')
+. (Join-Path $PSScriptRoot 'start-restarter.ps1')
 
 # ERROR_PRODUCT_VERSION, as a Win32 code or as an HRESULT
 $DowngradeExitCodes = 1638, -2147023258
@@ -81,8 +82,19 @@ Assert ($created.ReturnValue -eq 0) 'the app without a window was started'
 $windowless = Get-Process -Id $created.ProcessId
 $null = $windowless.Handle
 
+# Versions up to 1.0.0-rc.2 can't start again by themselves
+$restarter = Join-Path $ours.InstallDir 'MoonlightRestart.exe'
+$restarts = Test-Path -LiteralPath $restarter
+$restarterProcess = $null
+
 $started = Get-Date
-$code = Start-Setup $NewInstaller @('/passive') 'new-update'
+$code = Start-Setup $NewInstaller @('/passive') 'new-update' {
+    param($setup)
+    # Like the app: at once, because the installer closes the window seconds later
+    if ($restarts) {
+        $script:restarterProcess = Start-Restarter $restarter $setup $window
+    }
+}
 $ended = Get-Date
 # Not 3010, which asks for a restart
 Assert ($code -eq 0) "the update ended with $code after $([int]($ended - $started).TotalSeconds) s"
@@ -116,6 +128,19 @@ Write-Host $note
 if ($env:GITHUB_STEP_SUMMARY) {
     Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $note
 }
+
+# The old version started the new one. test-restart.ps1 has more about this.
+if ($restarts) {
+    Assert ($restarterProcess.WaitForExit(30 * 1000)) 'the restarter has ended'
+    Start-Sleep -Seconds 5
+    $apps = @(Get-Process -Name 'Moonlight' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $ours.Exe })
+    Assert ($apps.Count -eq 1) "Moonlight $NewVersion started once by itself"
+    Assert ($apps[0].CloseMainWindow() -and $apps[0].WaitForExit(60 * 1000)) 'it closed'
+}
+else {
+    Write-Host "Moonlight $OldVersion can't start the new version by itself"
+}
+
 # The updated app works
 $app = Start-OurApp $ours 'new-app'
 Stop-OurApp $app 'new-app'

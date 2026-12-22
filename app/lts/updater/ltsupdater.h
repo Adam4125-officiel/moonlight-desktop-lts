@@ -30,8 +30,21 @@ class LtsUpdater : public QObject
     // False if this copy can't update itself. Then the user has to go to the release page.
     Q_PROPERTY(bool canInstall READ canInstall NOTIFY phaseChanged)
 
+    // Whether Moonlight will start by itself when the installer has finished
+    Q_PROPERTY(bool restarts READ restarts NOTIFY phaseChanged)
+
     // 0 to 1
     Q_PROPERTY(qreal progress READ progress NOTIFY progressChanged)
+
+    // The last check, for the settings:
+    // "": nothing to say
+    // "checking", "upToDate"
+    // "available": there is a newer version. Stays until it is installed.
+    // "failed", "rateLimited": only after checkNow(). Automatic checks fail silently.
+    Q_PROPERTY(QString checkState READ checkState NOTIFY checkStateChanged)
+
+    // checkNow() did nothing, because the last check was a moment ago. Goes back to false when it would work again.
+    Q_PROPERTY(bool checkedTooSoon READ checkedTooSoon NOTIFY checkStateChanged)
 
     // Set by the GUI from before a stream starts until it has ended. A stream blocks the main thread, so everything that
     // is going on is cancelled, and nothing can start.
@@ -48,12 +61,18 @@ public:
     QString newVersion() const;
     QUrl releasePage() const;
     bool canInstall() const { return m_CanInstall; }
+    bool restarts() const { return m_Restarts; }
+    QString checkState() const;
+    bool checkedTooSoon() const { return m_CheckedTooSoon; }
     qreal progress() const { return m_Progress; }
     bool streaming() const { return m_Streaming; }
     void setStreaming(bool streaming);
 
     // Looks for an update now, and from then on weekly while the app is open. Failures are only logged.
     void check();
+
+    // The same because the user asked for it: checkState also tells about failures. At most one request a minute.
+    Q_INVOKABLE void checkNow();
 
     // Downloads, checks and starts the installer
     Q_INVOKABLE void install();
@@ -64,6 +83,7 @@ public:
 signals:
     void phaseChanged();
     void progressChanged();
+    void checkStateChanged();
     void streamingChanged();
     void updateAvailable(const QString& version, const QUrl& releasePage);
 
@@ -73,7 +93,7 @@ signals:
 protected:
     // For the unit tests, which replace the network and the Windows parts below. Takes ownership of the downloader.
     LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists, UpdateDownloader* downloader,
-               int startCheckMs, int weeklyTimerMs, QObject* parent);
+               int startCheckMs, int weeklyTimerMs, int checkPauseMs, QObject* parent);
 
     virtual bool canSelfInstall() const;
     virtual bool otherInstanceRuns() const;
@@ -81,18 +101,24 @@ protected:
                                                        const QByteArray& signatureFile, QString* error);
     virtual UpdateLauncher::StartResult startInstaller(QString* error);
     virtual bool isInstallerRunning() const;
+    virtual bool canRestart() const;
+    virtual bool startRestarter(QString* error);
+    virtual void stopRestarter();
 
     // Milliseconds on the clock of the PC, which goes on while it sleeps
     virtual qint64 currentTime() const;
 
 private:
     enum class Request { None, ReleaseList, Signature, Installer };
+    enum class CheckResult { None, UpToDate, Failed, RateLimited };
 
     void onProgress(qint64 received);
     void onSucceeded(const QByteArray& data);
     void onFailed(const QString& error);
     void onReleaseList(const QByteArray& json);
     void onWeeklyTimer();
+    void finishCheck(CheckResult result);
+    void removeLeftovers();
     bool isIdle() const;
     void checkAndStart();
     void onStartChecked();
@@ -110,6 +136,7 @@ private:
     QTimer m_CheckTimer;
     QTimer m_StartTimer;
     QTimer m_WeeklyTimer;
+    QTimer m_CheckPauseTimer; // runs while checkNow() has to wait
     qint64 m_LastCheck = 0;
     qint64 m_CheckInterval = 0;
     QString m_Phase;
@@ -117,7 +144,11 @@ private:
     QString m_Folder;
     QByteArray m_SignatureFile;
     qreal m_Progress = 0;
+    CheckResult m_CheckResult = CheckResult::None;
+    bool m_UserAsked = false;
+    bool m_CheckedTooSoon = false;
     bool m_CanInstall = false;
+    bool m_Restarts = false;
     bool m_Streaming = false;
     bool m_CheckAfterStream = false;
 };

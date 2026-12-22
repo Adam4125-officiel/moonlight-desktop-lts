@@ -12,6 +12,8 @@ enum class MenuAction
 {
     None,
     Resume,
+    FreeMouse,
+    CaptureMouse,
 
     // Submenus
     OpenMonitors,
@@ -35,7 +37,6 @@ enum class MenuAction
     QuitGame,
 
     // In the "More" submenu
-    ReleaseInput,
     ToggleCursor,
     TypeClipboard,
     TogglePointerLock,
@@ -62,12 +63,13 @@ struct StreamMenuConfig
     bool sendClipboard = false;
     bool fetchClipboard = false;
     bool quitGame = false;
-    bool windowControls = false; // Full screen, minimize, release input, system keys
+    bool windowControls = false; // Full screen, minimize, free the mouse, system keys
     bool controllerQuitCombo = true;
 
     bool statisticsShown = false;
     bool desktopMouse = false; // Some entries only work in this mode
     bool fullScreen = false;
+    bool mouseCaptured = false;
     bool pointerLocked = false;
     bool keyboardGrabbed = false;
     bool disconnectQuitsGame = false;

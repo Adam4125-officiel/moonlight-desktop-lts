@@ -33,6 +33,14 @@ private slots:
     void clockSetBack();
     void dialogDuringWeeklyCheck();
     void removesFolderWhenDestroyed();
+    void removesRestarterLater();
+    void restarts_data();
+    void restarts();
+    void checksByHand();
+    void checksByHandFailure_data();
+    void checksByHandFailure();
+    void checksByHandShowsAutomaticFailure();
+    void checksByHandNotDuringStream();
 
 private:
     QTemporaryDir m_Temp;

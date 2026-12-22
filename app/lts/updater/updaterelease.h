@@ -24,6 +24,9 @@ struct UpdateSelection
 {
     std::optional<UpdateRelease> release;
 
+    // Whether GitHub's answer was a list at all. An empty one is fine.
+    bool validList = false;
+
     // For the log: why there is no release, and which newer releases were skipped because they are malformed
     QString details;
 };

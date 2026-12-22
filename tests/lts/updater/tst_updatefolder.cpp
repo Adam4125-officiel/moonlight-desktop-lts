@@ -37,6 +37,11 @@ void TestUpdateFolder::removesOnlyOurFiles()
     removeUpdateFolder(folder);
     QVERIFY(!QDir(folder).exists());
 
+    folder = createUpdateFolder(temp.path());
+    writeFile(folder + "/MoonlightRestart.exe");
+    removeUpdateFolder(folder);
+    QVERIFY(!QDir(folder).exists());
+
     // Anything unexpected stays, and so does the folder
     folder = createUpdateFolder(temp.path());
     const QStringList foreign = { "MoonlightDesktopLTS-Setup-.exe", "MoonlightDesktopLTS-Setup-1.0.exe", "notes.txt",

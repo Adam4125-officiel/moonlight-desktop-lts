@@ -2,7 +2,9 @@
 
 #include "SDL_compat.h"
 
+#include <QHash>
 #include <QSet>
+#include <QVector>
 
 // These decide which key and controller events the host gets around the stream menu. While the menu is open it gets
 // none. After that, whatever is still held stays here until it is let go.
@@ -71,6 +73,39 @@ private:
     bool m_LocalLt = false, m_LocalRt = false;
     bool m_LocalLs = false, m_LocalRs = false;
 };
+
+// The buttons of this PC's mouse. Once the mouse is freed, their releases no longer reach the host, so whatever is
+// still held then has to be released right away.
+class MouseGate
+{
+public:
+    // Must get every button event. Returns true if it must be ignored: it releases a button that release() already
+    // released on the host, and must neither be sent again nor capture the mouse.
+    bool handleButton(int button, bool pressed);
+
+    // The host got a press of hostButton for this button (they differ with swapped buttons)
+    void sent(int button, int hostButton) { m_HostButtons.insert(button, hostButton); }
+
+    // Returns the buttons that the caller must now release on the host
+    QVector<int> release();
+
+private:
+    QHash<int, int> m_HostButtons; // Down on the host, by the button of this PC
+    QSet<int> m_LocalButtons; // Still down here, but released on the host
+};
+
+// What entering or leaving full screen does to the capture of the mouse
+enum class FullScreenCapture
+{
+    Keep,
+    Capture,
+    Free,
+    Unlock // Release only the pointer region lock
+};
+
+// Full screen captures. Leaving it only frees what would trap the pointer: the capture in game (relative) mouse mode,
+// or else a pointer region lock. In remote desktop mouse mode, the pointer can leave the window while captured.
+FullScreenCapture captureAfterFullScreenChange(bool fullScreen, bool gameMouse, bool captured, bool locked);
 
 // Fingers on the touchpads of one controller
 class TouchGate
