@@ -1,5 +1,6 @@
 #include "computerseeker.h"
 #include "computermanager.h"
+#include "lts/hosttext/hosttext.h" // moonlight-lts:
 #include <QTimer>
 
 ComputerSeeker::ComputerSeeker(ComputerManager *manager, QString computerName, QObject *parent)
@@ -51,7 +52,9 @@ bool ComputerSeeker::matchComputer(QSharedPointer<NvComputer> computer) const
 {
     QString value = m_ComputerName.toLower();
 
-    if (computer->name.toLower() == value || computer->uuid.toLower() == value) {
+    // moonlight-lts: A host's name is stored cleaned, so also compare the typed name cleaned
+    if (computer->name.toLower() == value || computer->uuid.toLower() == value ||
+            computer->name.toLower() == HostText::plain(m_ComputerName).toLower()) {
         return true;
     }
 
