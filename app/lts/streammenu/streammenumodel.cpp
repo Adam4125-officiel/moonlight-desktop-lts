@@ -312,9 +312,8 @@ StreamMenuModel::Result StreamMenuModel::handleInput(Input input, int digit)
         return result;
 
     case Input::Up:
-        if (count > 0) {
-            page.selected = (page.selected + count - 1) % count;
-        }
+        // Never from the first entry to the last one, which often ends the stream
+        page.selected = qMax(page.selected - 1, 0);
         break;
 
     case Input::Down:

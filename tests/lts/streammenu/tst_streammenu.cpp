@@ -159,13 +159,21 @@ private slots:
         checkSize(model);
     }
 
-    void selectionWraps()
+    void selectionWrapsOnlyDown()
     {
         Model model;
         model.open(fullConfig());
         QVERIFY(selectedLine(model).contains(QStringLiteral("Resume")));
+        QVERIFY(!model.handleInput(Input::Up).redraw);
+        QVERIFY(selectedLine(model).contains(QStringLiteral("Resume")));
+
+        QVERIFY(model.handleInput(Input::Down).redraw);
         QVERIFY(model.handleInput(Input::Up).redraw);
-        QVERIFY(selectedLine(model).contains(QStringLiteral("Quit the game")));
+        QVERIFY(selectedLine(model).contains(QStringLiteral("Resume")));
+
+        while (!selectedLine(model).contains(QStringLiteral("Quit the game"))) {
+            QVERIFY(model.handleInput(Input::Down).redraw);
+        }
         QVERIFY(model.handleInput(Input::Down).redraw);
         QVERIFY(selectedLine(model).contains(QStringLiteral("Resume")));
 
