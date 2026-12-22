@@ -725,6 +725,106 @@ Flickable {
                     }
                 }
 
+                // moonlight-lts: lower bitrate on metered or slow networks, see app/lts/metered
+                Label {
+                    width: parent.width
+                    text: qsTr("Lower bitrate")
+                    font.pointSize: 12
+                    wrapMode: Text.Wrap
+                }
+
+                AutoResizingComboBox {
+                    // This is used on initialization and upon retranslation
+                    function reinitialize() {
+                        lowBitrateModeListModel.clear()
+                        lowBitrateModeListModel.append({
+                                                           text: qsTr("Never"),
+                                                           val: StreamingPreferences.LBM_NEVER
+                                                       })
+                        lowBitrateModeListModel.append({
+                                                           text: qsTr("On metered connections"),
+                                                           val: StreamingPreferences.LBM_ON_METERED
+                                                       })
+                        lowBitrateModeListModel.append({
+                                                           text: qsTr("Always (slow network)"),
+                                                           val: StreamingPreferences.LBM_ALWAYS
+                                                       })
+
+                        currentIndex = 0
+                        for (var i = 0; i < lowBitrateModeListModel.count; i++) {
+                            if (lowBitrateModeListModel.get(i).val === StreamingPreferences.lowBitrateMode) {
+                                currentIndex = i
+                                break
+                            }
+                        }
+                        recalculateWidth()
+                    }
+
+                    Component.onCompleted: {
+                        reinitialize()
+                        languageChanged.connect(reinitialize)
+                    }
+
+                    hoverEnabled: true
+                    textRole: "text"
+                    model: ListModel {
+                        id: lowBitrateModeListModel
+                    }
+                    onActivated: {
+                        StreamingPreferences.lowBitrateMode = lowBitrateModeListModel.get(currentIndex).val
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 5000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Metered connections are the ones Windows marks as metered. Choose Always for a slow network.")
+                }
+
+                Label {
+                    width: parent.width
+                    visible: StreamingPreferences.lowBitrateMode !== StreamingPreferences.LBM_NEVER
+                    text: qsTr("Lower bitrate: %1 Mbps").arg(StreamingPreferences.getLowBitrate(StreamingPreferences.bitrateKbps,
+                                                                                               StreamingPreferences.lowBitrateKbps) / 1000.0)
+                    font.pointSize: 9
+                    wrapMode: Text.Wrap
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: 5
+                    visible: StreamingPreferences.lowBitrateMode !== StreamingPreferences.LBM_NEVER
+
+                    Slider {
+                        id: lowBitrateSlider
+
+                        stepSize: slider.stepSize
+                        from: slider.from
+                        // It ends at the video bitrate, so it can't be moved past what is used
+                        to: Math.max(from, StreamingPreferences.bitrateKbps)
+
+                        // Follows a quarter of the video bitrate until the user moves it.
+                        // Uses "to", so it is evaluated again after the range changes.
+                        value: StreamingPreferences.getLowBitrate(to, StreamingPreferences.lowBitrateKbps)
+
+                        snapMode: "SnapAlways"
+                        width: Math.min(bitrateDesc.implicitWidth, parent.width - (resetLowBitrateButton.visible ? resetLowBitrateButton.width + parent.spacing : 0))
+
+                        // Not onValueChanged, which would also store the automatic value
+                        onMoved: {
+                            StreamingPreferences.lowBitrateKbps = value
+                        }
+                    }
+
+                    Button {
+                        id: resetLowBitrateButton
+                        text: qsTr("Use Default (%1 Mbps)").arg(StreamingPreferences.getLowBitrate(StreamingPreferences.bitrateKbps, 0) / 1000.0)
+                        visible: StreamingPreferences.lowBitrateKbps > 0
+                        onClicked: {
+                            StreamingPreferences.lowBitrateKbps = 0
+                        }
+                    }
+                }
+
                 Label {
                     width: parent.width
                     id: windowModeTitle

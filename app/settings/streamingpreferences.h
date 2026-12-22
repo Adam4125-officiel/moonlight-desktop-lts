@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QQmlEngine>
 
+#include "lts/metered/meteredbitrate.h" // moonlight-lts:
+
 class StreamingPreferences : public QObject
 {
     Q_OBJECT
@@ -12,6 +14,9 @@ public:
 
     Q_INVOKABLE static int
     getDefaultBitrate(int width, int height, int fps, bool yuv444);
+
+    // moonlight-lts: the bitrate "Lower bitrate" uses, see app/lts/metered
+    Q_INVOKABLE static int getLowBitrate(int normalKbps, int lowKbps);
 
     Q_INVOKABLE void save();
 
@@ -118,6 +123,19 @@ public:
     };
     Q_ENUM(CaptureSysKeysMode);
 
+    // moonlight-lts: when to lower the bitrate (LtsMetered::Mode)
+    enum LowBitrateMode
+    {
+        LBM_NEVER = LtsMetered::Never,
+        LBM_ON_METERED = LtsMetered::OnMetered,
+        LBM_ALWAYS = LtsMetered::Always
+    };
+    Q_ENUM(LowBitrateMode)
+
+    // moonlight-lts: lowBitrateKbps is 0 while it follows a quarter of bitrateKbps
+    Q_PROPERTY(LowBitrateMode lowBitrateMode MEMBER lowBitrateMode NOTIFY lowBitrateModeChanged)
+    Q_PROPERTY(int lowBitrateKbps MEMBER lowBitrateKbps NOTIFY lowBitrateKbpsChanged)
+
     Q_PROPERTY(int width MEMBER width NOTIFY displayModeChanged)
     Q_PROPERTY(int height MEMBER height NOTIFY displayModeChanged)
     Q_PROPERTY(int fps MEMBER fps NOTIFY displayModeChanged)
@@ -209,7 +227,15 @@ public:
     int apolloScaleFactor; // moonlight-lts
     bool apolloClipboardSync; // moonlight-lts
 
+    // moonlight-lts: lower bitrate
+    LowBitrateMode lowBitrateMode;
+    int lowBitrateKbps;
+    bool bitrateFromCommandLine = false; // Not saved
+
 signals:
+    // moonlight-lts:
+    void lowBitrateModeChanged();
+    void lowBitrateKbpsChanged();
     void displayModeChanged();
     void bitrateChanged();
     void unlockBitrateChanged();

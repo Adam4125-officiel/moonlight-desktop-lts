@@ -108,6 +108,7 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
+    Q_PROPERTY(QString ltsBitrateNotice MEMBER m_LtsBitrateNotice CONSTANT); // moonlight-lts:
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -269,6 +270,8 @@ private:
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;
     QStringList m_LaunchWarnings;
+    bool m_LtsNetworkMetered = false; // moonlight-lts:
+    QString m_LtsBitrateNotice; // moonlight-lts:
     bool m_ShouldExit;
     std::unique_ptr<ClipboardSync> m_ClipboardSync; // moonlight-lts: null unless turned on and allowed
     bool m_QuitAppAfterStream = false; // moonlight-lts: like the quitAppAfter setting, but only for this stream

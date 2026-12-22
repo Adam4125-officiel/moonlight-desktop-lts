@@ -290,6 +290,9 @@ HEADERS += \
     lts/updater/updatesignature.h \
     lts/updater/updateversion.h
 RESOURCES += gui/ltsupdater.qrc
+# moonlight-lts: lower bitrate on metered or slow networks
+SOURCES += lts/metered/meterednetwork.cpp
+HEADERS += lts/metered/meteredbitrate.h lts/metered/meterednetwork.h
 win32 {
     SOURCES += lts/updater/updatelauncher_win.cpp
     LIBS += advapi32.lib shell32.lib
