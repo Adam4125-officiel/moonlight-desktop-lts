@@ -710,17 +710,26 @@ public:
           m_SessionId(sessionId),
           m_AttemptId(attemptId)
     {
+        // Queued in this order, so the PC already shows as paired when the dialog closes
+        connect(this, &PendingOtpPairingTask::computerStateChanged,
+                computerManager, &ComputerManager::handleComputerStateChanged);
         connect(this, &PendingOtpPairingTask::pairingCompleted,
                 computerManager, &ComputerManager::handlePairingCompleted);
     }
 
 signals:
+    void computerStateChanged(QSharedPointer<NvComputer> computer);
+
     void pairingCompleted(QSharedPointer<NvComputer> computer, QString error, quint64 attemptId);
 
 private:
     void run()
     {
-        emit pairingCompleted(m_Computer, pair(), m_AttemptId);
+        const QString error = pair();
+        if (error.isEmpty()) {
+            emit computerStateChanged(m_Computer);
+        }
+        emit pairingCompleted(m_Computer, error, m_AttemptId);
     }
 
     // Returns the error message, or a null string if paired
@@ -745,6 +754,8 @@ private:
             case NvPairingManager::PairState::PAIRED: {
                 QWriteLocker lock(&m_Computer->lock);
                 m_Computer->serverCert = serverCert;
+                // Don't wait for the next poll: until then, Enter on the PC would start a normal pairing
+                m_Computer->pairState = NvComputer::PS_PAIRED;
                 return QString();
             }
             case NvPairingManager::PairState::PIN_WRONG:
