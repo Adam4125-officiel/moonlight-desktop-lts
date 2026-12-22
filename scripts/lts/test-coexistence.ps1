@@ -19,8 +19,14 @@ Assert (-not (Test-Path -LiteralPath $ours.InstallDir)) "$($ours.InstallDir) doe
 # 1. Official Moonlight, with planted data
 $baseline = @(Install-Official $official)
 
-# 2. Ours, beside it
-Invoke-Setup $Installer @('/install', '/quiet') 'lts-install'
+# 2. Ours, beside it. The updater starts the installer with this lock on it: others can only read the file.
+$lock = [System.IO.File]::Open($Installer, 'Open', 'Read', 'Read')
+try {
+    Invoke-Setup $Installer @('/install', '/quiet') 'lts-install'
+}
+finally {
+    $lock.Dispose()
+}
 Assert-Installed $ours
 Assert-InstallRecord $ours.InstallDir
 Assert-OurVersion $ours $ExpectedVersion
