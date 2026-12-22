@@ -22,7 +22,12 @@ using Status = ClipboardTransport::Status;
 
 // The parts of the app that NvHTTP needs, without its settings and keys
 
-static QSslConfiguration s_ClientConfig;
+// Not a global variable, because Qt's TLS support needs the application object
+static QSslConfiguration& clientConfig()
+{
+    static QSslConfiguration config;
+    return config;
+}
 
 IdentityManager::IdentityManager() {}
 IdentityManager* IdentityManager::get()
@@ -31,7 +36,7 @@ IdentityManager* IdentityManager::get()
     return &identityManager;
 }
 QString IdentityManager::getUniqueId() { return "0"; }
-QSslConfiguration IdentityManager::getSslConfig() { return s_ClientConfig; }
+QSslConfiguration IdentityManager::getSslConfig() { return clientConfig(); }
 extern "C" const char* LiGetLaunchUrlQueryParameters() { return ""; }
 
 namespace {
@@ -145,7 +150,7 @@ private slots:
         QVERIFY(m_Server.listen(QHostAddress::LocalHost));
     }
 
-    void init() { s_ClientConfig = QSslConfiguration::defaultConfiguration(); }
+    void init() { clientConfig() = QSslConfiguration::defaultConfiguration(); }
 
     void exactBytes()
     {
@@ -239,7 +244,7 @@ private slots:
         QCOMPARE(m_Server.requests, 0);
 
         // Not even if the system trusts it, where NvHTTP alone would accept it
-        s_ClientConfig.setCaCertificates({ m_Certificate });
+        clientConfig().setCaCertificates({ m_Certificate });
         QCOMPARE(transport(m_OtherCertificate)->post("text").status, Status::Failed);
         QCOMPARE(m_Server.requests, 0);
         QVERIFY(m_Server.request.isEmpty());
