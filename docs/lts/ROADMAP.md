@@ -26,10 +26,11 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/updater-core` | Updater step 1: versions, signature, download, signing script | before rc.1, after review |
+| `feat/updater` | Updater integration and release pipeline, on top of the finished `feat/updater-core` | before rc.1, after review |
+| `fix/host-text` | Show text from hosts as plain text | before rc.1 |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours | after PR #5 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing | after rc.1, after review |
+| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Security review done, fixes in progress | after PR #5 |
 | `feat/clipboard-sync` | Step 4: clipboard core, new files only | after rc.1 |
 
 Merged in the protocol library, not used here yet: `LiSendExecServerCmd()` (`a43288b2`).
@@ -45,7 +46,8 @@ install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Updater core, integration and review.
+- Updater integration, then an independent review of the whole updater and pipeline.
+- Host text shown as plain text.
 - The owner's signing setup (below).
 
 While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
