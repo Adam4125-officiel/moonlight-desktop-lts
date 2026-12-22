@@ -29,7 +29,7 @@ confirmed it works.
 | `feat/updater` (PR #12) | Updater integration and release pipeline. CI green, independent review running | before rc.1, after review |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Review findings fixed, CI green. Look at the fix commits once more before merging | after PR #5 |
+| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
 | `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
 Not started: wiki, running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
