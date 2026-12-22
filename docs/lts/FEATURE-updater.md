@@ -15,7 +15,9 @@ Status: designed 2026-12-22, not implemented.
   newer RCs and stable versions. There is no setting.
 - Self-install only when the running exe is inside the install folder recorded by the installer. Everything else
   (portable, copied folders, builds without embedded keys) only opens the release page.
-- An update keeps a custom install folder. The installer records the folder in HKLM and reads it back.
+- An update keeps a custom install folder. The installer records it in `HKLM\Software\Moonlight Desktop LTS`,
+  value `InstallFolder` (`REG_SZ`, 64-bit view, trailing `\`), and reads it back. Compare canonical paths,
+  case-insensitively, on folder boundaries.
 
 ## Trust
 
@@ -56,7 +58,7 @@ Status: designed 2026-12-22, not implemented.
 
 - Doesn't protect against a takeover of the owner's GitHub account, or malware already running as administrator.
 - No Authenticode signature: Windows shows "unknown publisher" in the administrator prompt.
-- No automatic rollback. The installer refuses downgrades, so going back means uninstalling first.
+- No automatic rollback. The installer refuses downgrades (exit code 1638), so going back means uninstalling first.
 
 ## Release assets (frozen at `v1.0.0-rc.1`)
 
@@ -77,4 +79,5 @@ becomes a pre-release).
 3. Review by an agent that wrote none of it.
 4. Upgrade test in CI, from a throwaway `1.0.0-rc.2` branch: install rc.1 into a custom folder, plant settings, update with
    `/passive /norestart`; same folder, new file version, one uninstall entry, settings kept, official Moonlight
-   unchanged, and rc.1 over rc.2 refused.
+   unchanged, and rc.1 over rc.2 refused. **Passed 2026-12-22** (`scripts/lts/test-upgrade.ps1`). The app data folder
+   (caches only) doesn't survive an update.
