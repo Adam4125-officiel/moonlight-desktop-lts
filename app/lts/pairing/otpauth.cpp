@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QList>
+#include <QRandomGenerator>
 
 #include <algorithm>
 
@@ -28,6 +29,11 @@ bool OtpAuth::isValidPin(const QString& pin)
 bool OtpAuth::isValidPassphrase(const QString& passphrase)
 {
     return passphrase.toUtf8().size() >= MIN_PASSPHRASE_BYTES;
+}
+
+QByteArray OtpAuth::createSessionId()
+{
+    return QByteArray::number(QRandomGenerator::system()->generate64(), 16).rightJustified(16, '0').toUpper();
 }
 
 QByteArray OtpAuth::compute(const QString& pin, const QByteArray& saltHex, const QString& passphrase)

@@ -14,6 +14,10 @@ namespace OtpAuth
     // The host refuses passphrases shorter than 4 bytes of UTF-8. Nothing else is restricted or normalized.
     bool isValidPassphrase(const QString& passphrase);
 
+    // A random uniqueid parameter for the pairing requests, in the form of Moonlight's own IDs. The host uses it only
+    // to tell pairing sessions apart.
+    QByteArray createSessionId();
+
     // Uppercase hex SHA-256 of pin + saltHex + passphrase. saltHex must be the exact text of the salt parameter:
     // the host hashes the text it received, so its letter case matters.
     QByteArray compute(const QString& pin, const QByteArray& saltHex, const QString& passphrase);

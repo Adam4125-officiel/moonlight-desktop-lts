@@ -703,10 +703,11 @@ class PendingOtpPairingTask : public QObject, public QRunnable
 
 public:
     PendingOtpPairingTask(ComputerManager* computerManager, QSharedPointer<NvComputer> computer,
-                          QString pin, QString passphrase, quint64 attemptId)
+                          QString pin, QString passphrase, QByteArray sessionId, quint64 attemptId)
         : m_Computer(computer),
           m_Pin(pin),
           m_Passphrase(passphrase),
+          m_SessionId(sessionId),
           m_AttemptId(attemptId)
     {
         connect(this, &PendingOtpPairingTask::pairingCompleted,
@@ -740,7 +741,7 @@ private:
             }
 
             QSslCertificate serverCert;
-            switch (pairingManager.pair(appVersion, m_Pin, serverCert, m_Passphrase)) {
+            switch (pairingManager.pairWithOtp(appVersion, m_Pin, m_Passphrase, m_SessionId, serverCert)) {
             case NvPairingManager::PairState::PAIRED: {
                 QWriteLocker lock(&m_Computer->lock);
                 m_Computer->serverCert = serverCert;
@@ -767,15 +768,16 @@ private:
     QSharedPointer<NvComputer> m_Computer;
     QString m_Pin;
     QString m_Passphrase;
+    QByteArray m_SessionId;
     quint64 m_AttemptId;
 };
 
-void ComputerManager::pairHostWithOtp(QSharedPointer<NvComputer> computer, QString pin, QString passphrase)
+void ComputerManager::pairHostWithOtp(QSharedPointer<NvComputer> computer, QString pin, QString passphrase, QByteArray sessionId)
 {
     quint64 attemptId = ++m_NextPairingAttemptId;
     m_ActivePairingAttempts[computer->uuid] = attemptId;
 
-    QThreadPool::globalInstance()->start(new PendingOtpPairingTask(this, computer, pin, passphrase, attemptId));
+    QThreadPool::globalInstance()->start(new PendingOtpPairingTask(this, computer, pin, passphrase, sessionId, attemptId));
 }
 // moonlight-lts: end
 

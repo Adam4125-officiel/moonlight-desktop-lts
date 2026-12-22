@@ -12,6 +12,7 @@ NavigableDialog {
     property string pcName
     property string errorText
     property bool pairingInProgress: false
+    property bool newSession: true
 
     // don't allow edits to the rest of the window while open
     closePolicy: Popup.CloseOnEscape
@@ -19,6 +20,7 @@ NavigableDialog {
     function openFor(uuid, name) {
         pcUuid = uuid
         pcName = name
+        newSession = true
         open()
     }
 
@@ -32,9 +34,12 @@ NavigableDialog {
         cancelButton.forceActiveFocus(Qt.TabFocus)
 
         // Returns a message if the input is invalid. Otherwise pairingComplete() follows.
-        var inputError = computerModel.pairComputerWithOtp(pcUuid, pinField.text, passphraseField.text)
+        var inputError = computerModel.pairComputerWithOtp(pcUuid, pinField.text, passphraseField.text, newSession)
         if (inputError) {
             pairingComplete(inputError)
+        }
+        else {
+            newSession = false
         }
     }
 

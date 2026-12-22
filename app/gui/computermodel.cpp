@@ -236,7 +236,7 @@ void ComputerModel::pairComputer(int computerIndex, QString pin)
 }
 
 // moonlight-lts: one-time-PIN pairing
-QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString passphrase)
+QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString passphrase, bool newSession)
 {
     if (!OtpAuth::isValidPin(pin)) {
         return tr("The PIN must be the 4 digits shown by the host.");
@@ -248,7 +248,10 @@ QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString pa
     for (const QSharedPointer<NvComputer>& computer : std::as_const(m_Computers)) {
         if (computer->uuid == uuid) {
             m_PairingComputerUuid = uuid;
-            m_ComputerManager->pairHostWithOtp(computer, pin, passphrase);
+            if (newSession || m_OtpSessionId.isEmpty()) {
+                m_OtpSessionId = OtpAuth::createSessionId();
+            }
+            m_ComputerManager->pairHostWithOtp(computer, pin, passphrase, m_OtpSessionId);
             return QString();
         }
     }

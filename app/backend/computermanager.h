@@ -238,8 +238,9 @@ public:
 
     void pairHost(QSharedPointer<NvComputer> computer, QString pin);
 
-    // moonlight-lts: pair with the one-time PIN shown by an Apollo host. The caller validates the input.
-    void pairHostWithOtp(QSharedPointer<NvComputer> computer, QString pin, QString passphrase);
+    // moonlight-lts: pair with the one-time PIN shown by an Apollo host. The caller validates the input and gets the
+    // session ID from OtpAuth::createSessionId().
+    void pairHostWithOtp(QSharedPointer<NvComputer> computer, QString pin, QString passphrase, QByteArray sessionId);
 
     void quitRunningApp(QSharedPointer<NvComputer> computer);
 

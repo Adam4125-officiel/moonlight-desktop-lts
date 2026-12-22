@@ -72,6 +72,14 @@ private slots:
         QVERIFY(OtpAuth::isValidPassphrase(QString::fromUtf8("\xF0\x9F\x8E\xAE")));
     }
 
+    void sessionId()
+    {
+        const QByteArray first = OtpAuth::createSessionId();
+        QCOMPARE(first.size(), 16);
+        QCOMPARE(QByteArray::fromHex(first).toHex().toUpper(), first);
+        QVERIFY(OtpAuth::createSessionId() != first);
+    }
+
     void appendToQuery()
     {
         const QByteArray original = "uniqueid=0123&uuid=ab&devicename=roth&updateState=1&phrase=getservercert&salt="

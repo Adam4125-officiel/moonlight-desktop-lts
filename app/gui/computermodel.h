@@ -42,8 +42,9 @@ public:
     Q_INVOKABLE void pairComputer(int computerIndex, QString pin);
 
     // moonlight-lts: returns an error message for invalid input, otherwise pairingCompleted() follows.
-    // Takes the UUID because the list can change while the user types.
-    Q_INVOKABLE QString pairComputerWithOtp(QString uuid, QString pin, QString passphrase);
+    // Takes the UUID because the list can change while the user types. Attempts share one session on the host
+    // until the caller asks for a new one.
+    Q_INVOKABLE QString pairComputerWithOtp(QString uuid, QString pin, QString passphrase, bool newSession);
 
     Q_INVOKABLE void testConnectionForComputer(int computerIndex);
 
@@ -66,4 +67,5 @@ private:
     QVector<QSharedPointer<NvComputer>> m_Computers;
     ComputerManager* m_ComputerManager;
     QString m_PairingComputerUuid;
+    QByteArray m_OtpSessionId; // moonlight-lts: one-time-PIN pairing
 };
