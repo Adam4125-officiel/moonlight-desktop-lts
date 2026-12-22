@@ -5,6 +5,8 @@
 #   release.sh check-keys                         fails unless both public keys are set and different
 #   release.sh check-files DIR VERSION            fails unless DIR holds exactly the packages and matching checksums
 #   release.sh check-files DIR VERSION --signed   the same with a valid signature of the installer
+#   release.sh check-changelog VERSION            fails unless the changelog says what changed in VERSION
+#   release.sh check-tag TAG COMMIT               fails unless TAG in our repository still points to COMMIT
 #   release.sh notes VERSION BASE                 prints the release text. BASE is the upstream commit.
 #
 # Nothing here runs or unpacks a package.
@@ -13,7 +15,8 @@ export LC_ALL=C
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 pubkeys="${LTS_TEST_PUBKEYS:-$root/app/lts/updater/updatepubkeys.h}"
-changelog="$root/docs/lts/CHANGELOG.md"
+changelog="${LTS_TEST_CHANGELOG:-$root/docs/lts/CHANGELOG.md}"
+repository="${LTS_TEST_REPOSITORY:-https://github.com/Adam4125-officiel/moonlight-desktop-lts.git}"
 
 # Throwaway key of the test vector in test-sign-release.sh
 vector_key=2fb3b7780a8468cf41f4da19142ac19d379d22a96300aa49d2a8c1406173a226
@@ -71,9 +74,31 @@ check_files() {
   fi
 }
 
+# Prints the section "## <version>" of the changelog
+changes() {
+  local text
+  text=$(awk -v heading="## $1" '{ sub(/\r$/, "") } /^## / { found = ($0 == heading); next } found' "$changelog")
+  [[ -n "${text//[[:space:]]/}" ]] || die "CHANGELOG.md has no section '## $1', or it is empty"
+  echo "$text"
+}
+
+# Asks the server, because a tag can be moved while the build runs or waits for its approval
+check_tag() {
+  local tag=$1 commit=$2 refs found
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "the commit must be a full commit hash"
+  refs=$(timeout 60 git ls-remote "$repository" "refs/tags/$tag" "refs/tags/$tag^{}") || die "could not read the tag $tag"
+
+  # An annotated tag has a second line, ending in ^{}, with the commit
+  found=$(awk -v ref="refs/tags/$tag" '$2 == ref { commit = $1 } $2 == ref "^{}" { peeled = $1 }
+    END { print peeled ? peeled : commit }' <<< "$refs")
+  [[ -n "$found" ]] || die "the tag $tag no longer exists"
+  [[ "$found" == "$commit" ]] || die "the tag $tag points to $found, but $commit was built"
+}
+
 notes() {
   local version=$1 base=$2 changes
   [[ "$base" =~ ^[0-9a-f]{40}$ ]] || die "the upstream base must be a full commit hash"
+  changes=$(changes "$version")
 
   echo "Moonlight Desktop LTS $version, an unofficial Windows build of Moonlight."
   echo
@@ -83,13 +108,9 @@ notes() {
     echo
   fi
 
-  # The section "## <version>" of the changelog, if there is one
-  changes=$(awk -v heading="## $version" '/^## / { found = ($0 == heading); next } found' "$changelog")
-  if [[ -n "${changes//[[:space:]]/}" ]]; then
-    echo "### Changes"
-    echo "$changes"
-    echo
-  fi
+  echo "### Changes"
+  echo "$changes"
+  echo
 
   # One line per paragraph: GitHub shows line breaks in release texts
   cat <<END
@@ -111,6 +132,8 @@ case "$command/$#" in
   key/1) key "$1" ;;
   check-keys/0) check_keys ;;
   check-files/2 | check-files/3) check_files "$@" ;;
+  check-changelog/1) changes "$1" > /dev/null ;;
+  check-tag/2) check_tag "$@" ;;
   notes/2) notes "$@" ;;
-  *) sed -n '4,8p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,10p' "$0" >&2; exit 2 ;;
 esac

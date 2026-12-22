@@ -88,9 +88,46 @@ reject 'unexpected files' check-files release $version
 reject 'the signature is not valid' check-files release $version --signed
 write_keys '' "$other"; reject 'the primary public key is missing' check-files release $version --signed
 
+# Changelog
+export LTS_TEST_CHANGELOG="$work/changelog.md"
+printf '%s\n' '# Changelog' '' '## Unreleased' '' '- future' '' '## 1.0.0' '' '- stable change' '' '## 1.0.0-rc.2' '' \
+  "## $version" '' '- **First:** RC change' > changelog.md
+accept check-changelog $version
+accept check-changelog 1.0.0
+reject "no section '## 1.0.0-rc.2', or it is empty" check-changelog 1.0.0-rc.2
+reject "no section '## 1.0.0-rc'" check-changelog 1.0.0-rc
+reject "no section '## 1.0.1'" check-changelog 1.0.1
+reject "no section '## '" check-changelog ''
+
+# Tag
+export LTS_TEST_REPOSITORY="$work/repository"
+git init --quiet repository
+in_repository() { git -C repository -c user.name=test -c user.email=test@example.invalid "$@"; }
+in_repository commit --quiet --allow-empty -m built
+built=$(in_repository rev-parse HEAD)
+in_repository tag v1.0.0-rc.1
+in_repository tag -a -m annotated v1.0.0
+# Must not be mistaken for refs/tags/v1.0.1
+in_repository update-ref refs/tags/x/refs/tags/v1.0.1 "$built"
+accept check-tag v1.0.0-rc.1 "$built"
+accept check-tag v1.0.0 "$built"
+in_repository commit --quiet --allow-empty -m later
+later=$(in_repository rev-parse HEAD)
+in_repository tag --force v1.0.0-rc.1 > /dev/null
+in_repository tag --force -a -m moved v1.0.0 > /dev/null
+reject "points to $later" check-tag v1.0.0-rc.1 "$built"
+reject "points to $later" check-tag v1.0.0 "$built"
+reject 'no longer exists' check-tag v1.0.1 "$built"
+reject 'full commit hash' check-tag v1.0.0 "${built:0:8}"
+reject 'full commit hash' check-tag v1.0.0 ''
+LTS_TEST_REPOSITORY="$work/missing" reject 'could not read the tag' check-tag v1.0.0 "$built"
+
 # Text
 base=0123456789abcdef0123456789abcdef01234567
+reject 'no section' notes 1.0.1 $base
 accept notes $version $base
+grep -qF -- '- **First:** RC change' output || fail "the changes are missing"
+if grep -qE 'stable change|future' output; then fail "changes of other versions are listed"; fi
 grep -qF "moonlight-qt/commit/$base" output && grep -qF 'Authenticode' output && grep -qF 'release candidate' output \
   || fail "the text of an RC is incomplete"
 accept notes 1.0.0 $base
