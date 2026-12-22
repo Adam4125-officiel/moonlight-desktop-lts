@@ -50,6 +50,7 @@ private slots:
         QVERIFY(host.viewAccess() == Access::Allowed);
         QVERIFY(host.launchAccess() == Access::Allowed);
         QVERIFY(host.serverCommandAccess() == Access::Allowed);
+        QVERIFY(host.keyboardAccess() == Access::Allowed);
         QVERIFY(host.clipboardReadAccess() == Access::Allowed);
         QVERIFY(host.clipboardSetAccess() == Access::Allowed);
     }
@@ -60,12 +61,28 @@ private slots:
         const ApolloHost host = https("<Permission>50331648</Permission>");
         QVERIFY(host.viewAccess() == Access::Allowed);
         QVERIFY(host.launchAccess() == Access::Denied);
+        QVERIFY(host.keyboardAccess() == Access::Denied);
         QVERIFY(host.serverCommandAccess() == Access::Denied);
         QVERIFY(host.clipboardReadAccess() == Access::Denied);
         QVERIFY(host.clipboardSetAccess() == Access::Denied);
         // A host that isn't on Windows
         QVERIFY(!host.virtualDisplayCapable);
         QVERIFY(!host.virtualDisplayDriverReady);
+    }
+
+    void displaySwitch()
+    {
+        // Most hosts don't have it
+        const QString field = "<DisplaySwitchCapable>true</DisplaySwitchCapable>";
+        QVERIFY(!https(ALL_FIELDS).displaySwitchCapable);
+        QVERIFY(https(ALL_FIELDS + field).displaySwitchCapable);
+        QVERIFY(!https(QString(ALL_FIELDS) + "<DisplaySwitchCapable>false</DisplaySwitchCapable>").displaySwitchCapable);
+        QVERIFY(!http(ALL_FIELDS + field).displaySwitchCapable);
+        QVERIFY(!https(field).displaySwitchCapable); // Not Apollo
+
+        ApolloHost host = https(ALL_FIELDS);
+        QVERIFY(host.update(https(ALL_FIELDS + field)));
+        QVERIFY(host.displaySwitchCapable);
     }
 
     void singlePermissions()

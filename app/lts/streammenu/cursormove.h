@@ -18,6 +18,9 @@ public:
     // The times are from SDL_GetTicks()
     void switchRequested(quint32 now);
 
+    // The host moves the mouse itself this time
+    void cancel() { m_Requests = 0; }
+
     // Returns true if the mouse must be moved now: at most once per request
     bool hdrModeReceived(quint32 now);
 

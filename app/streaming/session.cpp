@@ -2207,6 +2207,7 @@ void Session::exec()
             // moonlight-lts
             case SDL_CODE_SERVER_COMMANDS:
             case SDL_CODE_STREAM_MENU:
+            case SDL_CODE_HOST_MONITORS:
                 m_InputHandler->streamMenu().handleUserEvent(&event.user);
                 break;
             // moonlight-lts

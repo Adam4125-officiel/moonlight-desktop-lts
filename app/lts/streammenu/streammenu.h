@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hostkeys.h"
+#include "hostmonitors.h"
 #include "streammenumodel.h"
 
 #include "lts/clipboard/clipboardsync.h"
@@ -38,6 +39,7 @@ public:
     bool isAvailable() const { return m_Available; }
 
     ServerCommands& serverCommands() { return m_ServerCommands; }
+    HostMonitors& hostMonitors() { return m_HostMonitors; }
 
     bool isOpen() const { return m_Model.isOpen(); }
     bool isOn(StreamMenuModel::Page page) const { return m_Model.isOn(page); }
@@ -47,6 +49,10 @@ public:
     StreamMenuModel::Result handleInput(StreamMenuModel::Input input, int digit);
 
     void runServerCommand(int index, const QString& label);
+
+    // The index is from the list that was loaded last. Returns false if there is nothing to do.
+    bool switchMonitor(int index, bool centerCursor);
+
     void showClipboardResult(std::optional<ClipboardSync::ManualResult> result);
 
     // Never waits: the keys are released by a timer
@@ -57,7 +63,7 @@ public:
     // For a new renderer or window size
     void redraw();
 
-    // Handles SDL_CODE_STREAM_MENU and SDL_CODE_SERVER_COMMANDS
+    // Handles SDL_CODE_STREAM_MENU, SDL_CODE_SERVER_COMMANDS and SDL_CODE_HOST_MONITORS
     void handleUserEvent(const SDL_UserEvent* event);
 
 private:
@@ -75,6 +81,8 @@ private:
 
     StreamMenuModel m_Model;
     ServerCommands m_ServerCommands;
+    HostMonitors m_HostMonitors;
+    QVector<HostMonitor> m_Monitors;
 
     // Set while a message is shown without the menu
     quint32 m_MessageId = 0;

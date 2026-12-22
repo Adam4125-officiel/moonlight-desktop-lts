@@ -218,7 +218,7 @@ void StreamMenuModel::setMonitors(const QVector<StreamMenuMonitor>& monitors)
 
     if (monitors.isEmpty()) {
         for (int i = 0; i < DEFAULT_MONITORS; i++) {
-            page.entries.append({ MenuAction::SwitchMonitor, QStringLiteral("Monitor ") + QString::number(i + 1), QString(), i });
+            page.entries.append({ MenuAction::SwitchMonitorByKey, QStringLiteral("Monitor ") + QString::number(i + 1), QString(), i });
         }
         return;
     }

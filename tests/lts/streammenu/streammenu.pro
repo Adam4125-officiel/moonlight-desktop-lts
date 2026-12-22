@@ -18,11 +18,13 @@ HEADERS += \
     $$APP/lts/streammenu/hostkeys.h \
     $$APP/lts/streammenu/inputgate.h \
     $$APP/lts/streammenu/menulabel.h \
+    $$APP/lts/streammenu/monitorlist.h \
     $$APP/lts/streammenu/streammenumodel.h
 SOURCES += \
     $$APP/lts/streammenu/cursormove.cpp \
     $$APP/lts/streammenu/hostkeys.cpp \
     $$APP/lts/streammenu/inputgate.cpp \
     $$APP/lts/streammenu/menulabel.cpp \
+    $$APP/lts/streammenu/monitorlist.cpp \
     $$APP/lts/streammenu/streammenumodel.cpp \
     tst_streammenu.cpp

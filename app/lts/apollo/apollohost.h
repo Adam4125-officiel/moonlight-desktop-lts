@@ -44,6 +44,7 @@ struct ApolloHost
     quint32 permissions = 0;
     bool virtualDisplayCapable = false;
     bool virtualDisplayDriverReady = false;
+    bool displaySwitchCapable = false; // apollo-lts: /actions/displays lists and switches monitors
 
     // In the host's order, because a command is sent as its index in this list. Names may be empty.
     // This is text from the host: display it with Text.PlainText only.
@@ -56,6 +57,7 @@ struct ApolloHost
                 permissions == other.permissions &&
                 virtualDisplayCapable == other.virtualDisplayCapable &&
                 virtualDisplayDriverReady == other.virtualDisplayDriverReady &&
+                displaySwitchCapable == other.displaySwitchCapable &&
                 serverCommands == other.serverCommands;
     }
 

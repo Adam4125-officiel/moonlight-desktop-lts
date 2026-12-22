@@ -2,6 +2,7 @@
 #include "lts/streammenu/hostkeys.h"
 #include "lts/streammenu/inputgate.h"
 #include "lts/streammenu/menulabel.h"
+#include "lts/streammenu/monitorlist.h"
 #include "lts/streammenu/streammenumodel.h"
 
 #include <Limelight.h>
@@ -397,7 +398,7 @@ private slots:
         for (int i = 0; i < 4; i++) {
             Model copy = model;
             const auto result = copy.handleInput(Input::Digit, i + 1);
-            QCOMPARE(int(result.action), int(MenuAction::SwitchMonitor));
+            QCOMPARE(int(result.action), int(MenuAction::SwitchMonitorByKey));
             QCOMPARE(result.value, i);
             QCOMPARE(result.label, QStringLiteral("Monitor %1").arg(i + 1));
         }
@@ -424,11 +425,62 @@ private slots:
         QVERIFY(selectedLine(model).contains(QStringLiteral("Dell")));
         QVERIFY(selectedLine(model).endsWith(QStringLiteral("(active)")));
         QCOMPARE(model.text().count(QStringLiteral("(active)")), 1);
-        QCOMPARE(model.handleInput(Input::Digit, 1).value, 5);
+        const auto picked = model.handleInput(Input::Digit, 1);
+        QCOMPARE(int(picked.action), int(MenuAction::SwitchMonitor));
+        QCOMPARE(picked.value, 5);
 
         failed.setMonitors({});
         QVERIFY(!failed.isLoading());
-        QCOMPARE(failed.handleInput(Input::Digit, 4).value, 3);
+        const auto byKey = failed.handleInput(Input::Digit, 4);
+        QCOMPARE(int(byKey.action), int(MenuAction::SwitchMonitorByKey));
+        QCOMPARE(byKey.value, 3);
+    }
+
+    void monitorList()
+    {
+        const auto monitors = parseMonitorList(R"json({"displays":[
+            {"id":"{aaaaaaaa-0000-0000-0000-000000000001}","number":1,"name":"LG ULTRAGEAR","label":"LG ULTRAGEAR (1)",
+             "virtual":false,"primary":true,"capturing":false,"x":0,"y":0,"width":2560,"height":1440,"new":[1]},
+            {"number":2,"label":"No id"}, 7,
+            {"id":"b","label":5,"capturing":"yes"},
+            {"id":"c","label":"\u00c9cran","capturing":true}]})json");
+        QCOMPARE(int(monitors.size()), 3);
+        QCOMPARE(monitors.at(0).id, QStringLiteral("{aaaaaaaa-0000-0000-0000-000000000001}"));
+        QCOMPARE(monitors.at(0).label, QStringLiteral("LG ULTRAGEAR (1)"));
+        QVERIFY(!monitors.at(0).capturing);
+        QVERIFY(monitors.at(1).label.isEmpty() && !monitors.at(1).capturing);
+        QVERIFY(monitors.at(2).capturing);
+
+        for (const char* json : { "", "{}", "[]", "null", "{\"displays\":[]}", "{\"displays\":{}}", "{\"displays\":[{\"id\":\"a\"}",
+                                  "{\"error\":\"not_streaming\",\"message\":\"x\"}",
+                                  "<?xml version=\"1.0\"?><root status_code=\"404\"/>" }) {
+            QVERIFY2(parseMonitorList(json).isEmpty(), json);
+        }
+
+        QByteArray many = "{\"displays\":[{\"id\":\"0\"}";
+        for (int i = 0; i < 1000; i++) {
+            many += ",{\"id\":\"a\"}";
+        }
+        QCOMPARE(int(parseMonitorList(many + "]}").size()), 64);
+        QVERIFY(parseMonitorList(many + "]}" + QByteArray(300000, ' ')).isEmpty());
+    }
+
+    void monitorUrls()
+    {
+        const QUrl base(QStringLiteral("https://192.0.2.1:47984"));
+        QCOMPARE(monitorListUrl(base).toEncoded(), QByteArray("https://192.0.2.1:47984/actions/displays"));
+        QCOMPARE(monitorSwitchUrl(base, QStringLiteral("{a-1}"), false).toEncoded(),
+                 QByteArray("https://192.0.2.1:47984/actions/displays?id=%7Ba-1%7D"));
+        QCOMPARE(monitorSwitchUrl(base, QStringLiteral("a&centerCursor=0#+% \\"), true).toEncoded(),
+                 QByteArray("https://192.0.2.1:47984/actions/displays?id=a%26centerCursor%3D0%23%2B%25%20%5C&centerCursor=1"));
+    }
+
+    void monitorSwitchReplies()
+    {
+        QVERIFY(isMonitorSwitchReply("{\"id\": \"{a}\"}", QStringLiteral("{a}")));
+        QVERIFY(!isMonitorSwitchReply("{\"id\": \"b\"}", QStringLiteral("a")));
+        QVERIFY(!isMonitorSwitchReply("{\"error\": \"unknown_display\"}", QStringLiteral("a")));
+        QVERIFY(!isMonitorSwitchReply("", QStringLiteral("a")));
     }
 
     void notice()
@@ -722,6 +774,11 @@ private slots:
         move.switchRequested(50000);
         QVERIFY(!move.hdrModeReceived(50000 + CursorMove::TIMEOUT_MS + 1));
         QVERIFY(!move.hdrModeReceived(50001));
+
+        // The host does it itself
+        move.switchRequested(80000);
+        move.cancel();
+        QVERIFY(!move.hdrModeReceived(80100));
 
         // The time wraps around
         move.switchRequested(0xFFFFFFF0u);

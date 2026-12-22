@@ -22,6 +22,7 @@ enum class MenuAction
     Back,
 
     SwitchMonitor,    // The value is StreamMenuMonitor::action
+    SwitchMonitorByKey, // The value is the index for hostKeysForMonitor()
     RunServerCommand, // The value is the index in the host's list
     SendKeys,         // The value is the index in hostKeysForMenu()
     SendClipboard,
@@ -130,7 +131,7 @@ public:
     // The lists that were loaded. Ignored if their page isn't waiting for them anymore.
     // The error is shown if there are no names.
     void setServerCommands(const QStringList& names, const QString& error = QString());
-    // An empty list means that it couldn't be loaded, and gives "Monitor 1" to "Monitor 4" with actions 0 to 3
+    // An empty list means that it couldn't be loaded, and gives "Monitor 1" to "Monitor 4" with SwitchMonitorByKey
     void setMonitors(const QVector<StreamMenuMonitor>& monitors);
 
     // Shown below the entries until the next input. May have several lines.

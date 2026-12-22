@@ -1,4 +1,5 @@
 #include "streammenu.h"
+#include "menulabel.h"
 
 #include "backend/nvcomputer.h"
 #include "streaming/video/overlaymanager.h"
@@ -62,6 +63,22 @@ StreamMenu::StreamMenu(QSharedPointer<NvComputer> computer, Overlay::OverlayMana
           [this](const QString& message) {
               showMessage(message);
           }
+      }),
+      m_HostMonitors(computer, {
+          [this](const QVector<HostMonitor>& monitors) {
+              m_Monitors = monitors;
+
+              QVector<StreamMenuMonitor> entries;
+              for (int i = 0; i < monitors.size(); i++) {
+                  entries.append({ monitors.at(i).label, i, monitors.at(i).capturing });
+              }
+              m_Model.setMonitors(entries);
+              showMenu();
+          },
+          [this](const HostMonitor& monitor) {
+              showMessage(QStringLiteral("The PC did not switch to this monitor:\n") +
+                          menuLabel(monitor.label, QStringLiteral("Monitor")));
+          }
       })
 {
 }
@@ -77,6 +94,7 @@ StreamMenu::~StreamMenu()
 void StreamMenu::open(const StreamMenuConfig& config, StreamMenuModel::Page page)
 {
     m_ServerCommands.cancelLoading();
+    m_HostMonitors.cancelLoading();
     m_Model.open(config, page);
 
     if (page == StreamMenuModel::Page::ServerCommands) {
@@ -90,6 +108,7 @@ void StreamMenu::close()
     if (m_Model.isOpen()) {
         m_Model.close();
         m_ServerCommands.cancelLoading();
+        m_HostMonitors.cancelLoading();
         hideOverlay();
     }
 }
@@ -100,6 +119,7 @@ StreamMenuModel::Result StreamMenu::handleInput(StreamMenuModel::Input input, in
 
     if (!m_Model.isLoading()) {
         m_ServerCommands.cancelLoading();
+        m_HostMonitors.cancelLoading();
     }
 
     if (result.closed) {
@@ -119,8 +139,20 @@ void StreamMenu::loadList(MenuAction action)
     if (action == MenuAction::OpenServerCommands) {
         m_ServerCommands.load();
     }
-    // A host that can list its monitors (StreamMenuConfig::monitorNames) gets its request here for OpenMonitors.
-    // Its reply must call m_Model.setMonitors() and showMenu(), also with an empty list if it failed.
+    else if (action == MenuAction::OpenMonitors) {
+        m_HostMonitors.load();
+    }
+}
+
+bool StreamMenu::switchMonitor(int index, bool centerCursor)
+{
+    // Switching to the monitor that is already streamed would only interrupt the picture
+    if (index < 0 || index >= m_Monitors.size() || m_Monitors.at(index).capturing) {
+        return false;
+    }
+
+    m_HostMonitors.switchTo(m_Monitors.at(index), centerCursor);
+    return true;
 }
 
 void StreamMenu::runServerCommand(int index, const QString& label)
@@ -180,6 +212,10 @@ void StreamMenu::handleUserEvent(const SDL_UserEvent* event)
 {
     if (event->code == SDL_CODE_SERVER_COMMANDS) {
         m_ServerCommands.handleUserEvent();
+        return;
+    }
+    if (event->code == SDL_CODE_HOST_MONITORS) {
+        m_HostMonitors.handleUserEvent();
         return;
     }
 

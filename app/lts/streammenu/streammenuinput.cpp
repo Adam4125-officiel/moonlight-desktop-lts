@@ -39,6 +39,7 @@ StreamMenuConfig SdlInputHandler::streamMenuConfig(bool usesController)
     config.usesController = usesController;
     config.hostKeys = host.keyboardAccess() != ApolloHost::Access::Denied;
     config.monitors = config.hostKeys && hostSwitchesMonitors();
+    config.monitorNames = m_StreamMenu.hostMonitors().isAvailable();
     config.serverCommands = m_StreamMenu.serverCommands().hasCommands();
     config.sendClipboard = clipboard != nullptr && clipboard->canSend();
     config.fetchClipboard = clipboard != nullptr && clipboard->canFetch();
@@ -131,8 +132,12 @@ void SdlInputHandler::handleStreamMenuInput(Input input, int digit)
 
     switch (result.action) {
     case MenuAction::SwitchMonitor:
-        // For hosts with StreamMenuConfig::monitorNames, send their own request here instead of the keys. Such a host
-        // moves the mouse itself: pass m_MoveMouseToNewMonitor to it, and don't call monitorSwitchRequested().
+        // Never together with the keys. This host moves the mouse itself.
+        if (m_StreamMenu.switchMonitor(result.value, m_MoveMouseToNewMonitor)) {
+            m_CursorMove.cancel();
+        }
+        break;
+    case MenuAction::SwitchMonitorByKey:
         monitorSwitchRequested();
         m_StreamMenu.pressHostKeys(hostKeysForMonitor(result.value));
         break;
@@ -337,6 +342,8 @@ bool SdlInputHandler::hostSwitchesMonitors()
 
 void SdlInputHandler::monitorSwitchRequested()
 {
+    m_StreamMenu.hostMonitors().forgetSwitch();
+
     if (m_MoveMouseToNewMonitor && hostSwitchesMonitors()) {
         m_CursorMove.switchRequested(SDL_GetTicks());
     }
