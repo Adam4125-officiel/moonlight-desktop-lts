@@ -219,7 +219,7 @@ SOURCES += lts/clipboard/clipboardstart.cpp lts/clipboard/clipboardsync.cpp lts/
 HEADERS += lts/clipboard/clipboardstart.h lts/clipboard/clipboardsync.h lts/clipboard/httpclipboardtransport.h
 win32 {
     SOURCES += lts/clipboard/winclipboard.cpp
-    HEADERS += lts/clipboard/winclipboard.h
+    HEADERS += lts/clipboard/clipboardprivacy.h lts/clipboard/winclipboard.h
 }
 
 HEADERS += \

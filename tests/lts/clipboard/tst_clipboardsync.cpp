@@ -1,3 +1,4 @@
+#include "clipboardprivacy.h"
 #include "clipboardsync.h"
 
 #include <QSemaphore>
@@ -7,6 +8,7 @@
 
 #include <atomic>
 #include <list>
+#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -798,6 +800,23 @@ private slots:
             QCOMPARE(f.wakes, wakes + 1);
             QCOMPARE(f.local.calls, calls);
         }
+    }
+
+    void privateFormats()
+    {
+        const auto isPrivate = [](const std::map<std::wstring, quint32>& formats) {
+            return ClipboardPrivacy::isPrivate([&](const wchar_t* name) { return formats.count(name) != 0; },
+                                               [&](const wchar_t* name) { return formats.at(name); });
+        };
+
+        QVERIFY(!isPrivate({}));
+        QVERIFY(!isPrivate({ { L"HTML Format", 0 } }));
+        QVERIFY(isPrivate({ { L"ExcludeClipboardContentFromMonitorProcessing", 1 } }));
+        QVERIFY(isPrivate({ { L"Clipboard Viewer Ignore", 1 } }));
+        QVERIFY(isPrivate({ { L"Clipboard Viewer Ignore", 0 } }));
+        QVERIFY(!isPrivate({ { L"CanIncludeInClipboardHistory", 1 }, { L"CanUploadToCloudClipboard", 1 } }));
+        QVERIFY(isPrivate({ { L"CanIncludeInClipboardHistory", 0 }, { L"CanUploadToCloudClipboard", 1 } }));
+        QVERIFY(isPrivate({ { L"CanIncludeInClipboardHistory", 1 }, { L"CanUploadToCloudClipboard", 0 } }));
     }
 
     void spuriousWake()
