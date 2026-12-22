@@ -46,6 +46,16 @@ CenteredGridView {
 
     function pairingComplete(error)
     {
+        // moonlight-lts: one-time-PIN pairing has its own dialog. An error that arrives after it was closed is shown here.
+        if (otpPairDialog.resultPending) {
+            if (!otpPairDialog.pairingComplete(error) && error !== undefined) {
+                errorDialog.text = error
+                errorDialog.helpText = ""
+                errorDialog.open()
+            }
+            return
+        }
+
         // Ignore stale pairing completions if the dialog was already cancelled
         if (!pairDialog.pairingInProgress) {
             return
@@ -200,6 +210,12 @@ CenteredGridView {
                     onTriggered: computerModel.wakeComputer(index)
                     visible: !model.online && model.wakeable
                 }
+                // moonlight-lts: secondary to selecting the PC, which starts normal pairing
+                NavigableMenuItem {
+                    text: qsTr("Pair with one-time PIN (Apollo)")
+                    onTriggered: otpPairDialog.openFor(model.uuid, model.name)
+                    visible: model.online && !model.paired && model.serverSupported && model.apollo
+                }
                 NavigableMenuItem {
                     text: qsTr("Test Network")
                     onTriggered: {
@@ -327,6 +343,16 @@ CenteredGridView {
         }
     }
 
+    // moonlight-lts: one-time-PIN pairing
+    OtpPairDialog {
+        id: otpPairDialog
+        computerModel: pcGrid.computerModel
+
+        // A normal pairing replaces a one-time-PIN attempt that still runs
+        property bool normalPairingInProgress: pairDialog.pairingInProgress
+        onNormalPairingInProgressChanged: if (normalPairingInProgress) forgetResult()
+    }
+
     NavigableMessageDialog {
         id: deletePcDialog
         // don't allow edits to the rest of the window while open
@@ -337,6 +363,10 @@ CenteredGridView {
 
         onAccepted: {
             computerModel.deleteComputer(pcUuid)
+            // moonlight-lts: no pairing result follows for a deleted PC
+            if (otpPairDialog.pendingUuid === pcUuid) {
+                otpPairDialog.forgetResult()
+            }
         }
     }
 

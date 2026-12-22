@@ -1,4 +1,5 @@
 #include "computermodel.h"
+#include "lts/pairing/otpauth.h" // moonlight-lts: one-time-PIN pairing
 
 #include <QRunnable>
 #include <QThreadPool>
@@ -85,6 +86,8 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
     }
     case UuidRole:
         return computer->uuid;
+    case ApolloRole: // moonlight-lts: not copyApolloHost(), because we hold the lock
+        return computer->apolloHost.isApollo;
     default:
         return QVariant();
     }
@@ -114,6 +117,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[ServerSupportedRole] = "serverSupported";
     names[DetailsRole] = "details";
     names[UuidRole] = "uuid";
+    names[ApolloRole] = "apollo"; // moonlight-lts: one-time-PIN pairing
 
     return names;
 }
@@ -232,6 +236,30 @@ void ComputerModel::pairComputer(int computerIndex, QString pin)
 
     m_PairingComputerUuid = m_Computers[computerIndex]->uuid;
     m_ComputerManager->pairHost(m_Computers[computerIndex], pin);
+}
+
+// moonlight-lts: one-time-PIN pairing
+QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString passphrase, bool newSession)
+{
+    if (!OtpAuth::isValidPin(pin)) {
+        return tr("The PIN must be the 4 digits shown by the host.");
+    }
+    if (!OtpAuth::isValidPassphrase(passphrase)) {
+        return tr("The passphrase must have at least 4 characters.");
+    }
+
+    for (const QSharedPointer<NvComputer>& computer : std::as_const(m_Computers)) {
+        if (computer->uuid == uuid) {
+            m_PairingComputerUuid = uuid;
+            if (newSession || m_OtpSessionId.isEmpty()) {
+                m_OtpSessionId = OtpAuth::createSessionId();
+            }
+            m_ComputerManager->pairHostWithOtp(computer, pin, passphrase, m_OtpSessionId);
+            return QString();
+        }
+    }
+
+    return tr("This PC is no longer in the list.");
 }
 
 void ComputerModel::handlePairingCompleted(QSharedPointer<NvComputer> computer, QString error)
