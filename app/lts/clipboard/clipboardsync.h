@@ -10,7 +10,8 @@
 // Text clipboard sync with an Apollo host, over GET and POST /actions/clipboard?type=text on HTTPS.
 //
 // - Stream window gains focus: send the local text, if the local clipboard changed and the host doesn't have
-//   the same text. The first time, this needs a fetch to know what the host has.
+//   the same text. The first time, this needs a fetch to know what the host has. If that isn't text, or too
+//   much of it, only text that was copied after the stream started is sent.
 // - Stream window loses focus: fetch the host's text, and apply it if the host clipboard changed.
 //
 // There is no polling. Clipboards hold passwords: never log their contents or put them in error text.
@@ -144,6 +145,7 @@ private:
     // and the last one that needs no more sending
     quint32 m_RequestSequence = 0;
     quint32 m_FocusLostSequence = 0;
+    quint32 m_StartSequence = 0;
     std::optional<quint32> m_HandledSequence;
 
     // Hashes of the host's last known text, and of text that was sent without knowing if it arrived

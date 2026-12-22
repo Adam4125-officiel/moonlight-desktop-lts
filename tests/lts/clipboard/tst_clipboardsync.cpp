@@ -124,8 +124,12 @@ public:
 
 struct Fixture
 {
-    explicit Fixture(ClipboardSync::Config config = { true, true, true })
+    // The text is what was copied before the stream
+    explicit Fixture(ClipboardSync::Config config = { true, true, true }, const char* localText = nullptr)
     {
+        if (localText) {
+            local.copy(localText);
+        }
         sync = std::make_unique<ClipboardSync>(config, std::make_unique<FakeClipboard>(local), host,
                                                [this]() { wakes++; },
                                                [this](std::function<void()> job) { jobs.push_back(std::move(job)); });
@@ -289,7 +293,7 @@ private slots:
         f.lose();
         f.local.copy("secret");
         f.lose();
-        QCOMPARE(f.local.reads, 1);
+        QCOMPARE(f.local.reads, 0);
         QVERIFY(f.host->posts.isEmpty());
 
         // Nor by a send that was waiting for another request
@@ -312,15 +316,12 @@ private slots:
             { "same", "same", false },
             { "a\nb", "a\r\nb", false },
             { "new", "old", true },
-            { "new", "", true },
+            { "new", "", false },
             { nullptr, "old", false },
         };
 
         for (const auto& c : cases) {
-            Fixture f;
-            if (c.local) {
-                f.local.copy(c.local);
-            }
+            Fixture f({ true, true, true }, c.local);
             f.host->text = c.host;
             f.gain();
             QCOMPARE(f.host->gets, 1);
@@ -365,12 +366,11 @@ private slots:
         QCOMPARE(g.host->gets, 1);
         QCOMPARE(g.host->posts.size(), 1);
 
-        // Too large to compare, but certainly not the same
-        Fixture h;
-        h.local.copy("one");
+        // Too large, so the host has something that could be lost
+        Fixture h({ true, true, true }, "one");
         h.host->getReply = Reply { Status::TooLarge, {} };
         h.gain();
-        QCOMPARE(h.host->posts.size(), 1);
+        QVERIFY(h.host->posts.isEmpty());
         h.host->getReply.reset();
         h.host->text = "two";
         h.lose();
@@ -389,6 +389,35 @@ private slots:
         QCOMPARE(i.host->gets, 1);
         QVERIFY(i.host->posts.isEmpty());
         QCOMPARE(i.local.reads, 0);
+    }
+
+    void firstFetchFindsNoText()
+    {
+        constexpr int MAX = ClipboardSync::MAX_TEXT_BYTES;
+        const Reply replies[] = { { Status::Ok, {} }, { Status::Ok, "a\xFF" }, { Status::Ok, QByteArray(MAX + 1, 'x') },
+                                  { Status::TooLarge, {} } };
+        for (const Reply& reply : replies) {
+            // Text from before the stream doesn't replace what may be an image or a long text
+            Fixture f({ true, true, true }, "before");
+            f.host->getReply = reply;
+            f.gain();
+            f.lose();
+            f.gain();
+            QVERIFY(f.host->posts.isEmpty());
+
+            // A new copy does, even of the same text
+            f.lose();
+            f.local.copy("before");
+            f.gain();
+            QCOMPARE(f.host->posts, QByteArrayList { "before" });
+
+            // Also if it was made before the first focus
+            Fixture g({ true, true, true }, "before");
+            g.local.copy("during");
+            g.host->getReply = reply;
+            g.gain();
+            QCOMPARE(g.host->posts, QByteArrayList { "during" });
+        }
     }
 
     void focusLostDuringFirstFetch()

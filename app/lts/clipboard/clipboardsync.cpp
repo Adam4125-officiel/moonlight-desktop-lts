@@ -104,7 +104,10 @@ ClipboardSync::ClipboardSync(const Config& config, std::unique_ptr<LocalClipboar
 
     if (!m_Config.enabled || !m_Local || !m_Transport) {
         stop();
+        return;
     }
+
+    m_StartSequence = m_Local->sequence();
 }
 
 ClipboardSync::~ClipboardSync()
@@ -320,9 +323,13 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
     }
 
     if (utf8.isEmpty() || utf8.size() > MAX_TEXT_BYTES) {
-        // No text, a busy clipboard or something we don't take. The host doesn't say which.
+        // No text, or text that we don't take
         if (!m_HostHash) {
             m_HostHash = hash(QByteArray());
+
+            // For an image, files, a busy clipboard and nothing at all, Apollo sends the same empty reply. So don't
+            // replace it with something that may have been copied long before the stream. A new copy is sent.
+            m_HandledSequence = m_StartSequence;
         }
         return;
     }
