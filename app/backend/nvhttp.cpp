@@ -1,5 +1,6 @@
 #include "nvhttp.h"
 #include "nvcomputer.h"
+#include "lts/hosttext/hosttext.h" // moonlight-lts:
 #include <Limelight.h>
 
 #include <QCoreApplication>
@@ -357,7 +358,7 @@ NvHTTP::getAppList()
                         if (title.isNull()) {
                             title = "";
                         }
-                        app.name = title;
+                        app.name = HostText::plain(title); // moonlight-lts:
                     }
                     else if (XML_NAME_EQUALS(name, "ID")) {
                         app.id = xmlReader.readElementText().toInt();
@@ -430,7 +431,7 @@ NvHTTP::verifyResponseStatus(QString xml)
                     statusCode = 418;
                     statusMessage = tr("Missing audio capture device. Reinstalling GeForce Experience should resolve this error.");
                 }
-                throw GfeHttpResponseException(statusCode, statusMessage);
+                throw GfeHttpResponseException(statusCode, HostText::plain(statusMessage, HostText::MaxMessageLength)); // moonlight-lts:
             }
         }
     }
@@ -675,7 +676,8 @@ NvHTTP::openConnection(QUrl url,
             throw exception;
         }
         else {
-            QtNetworkReplyException exception(reply->error(), reply->errorString());
+            // moonlight-lts: Qt's error string can contain text sent by the host
+            QtNetworkReplyException exception(reply->error(), HostText::plain(reply->errorString(), HostText::MaxMessageLength));
             delete reply;
             throw exception;
         }
