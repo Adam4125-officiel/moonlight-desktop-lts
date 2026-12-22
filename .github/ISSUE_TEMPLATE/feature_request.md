@@ -1,17 +1,13 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an idea for Moonlight Desktop LTS
+title: ''
+labels: ''
+assignees: ''
 
 ---
+<!-- moonlight-lts -->
+This project stays small: official Moonlight, plus features for Apollo hosts. Ideas for Moonlight in general belong
+[upstream](https://github.com/moonlight-stream/moonlight-qt).
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
-
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
-
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
-
-**Additional context**
-Add any other context or screenshots about the feature request here.
+**What would you like, and why?**

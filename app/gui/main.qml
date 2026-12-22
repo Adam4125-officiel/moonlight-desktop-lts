@@ -322,8 +322,7 @@ ApplicationWindow {
 
             NavigableToolButton {
                 id: discordButton
-                visible: SystemProperties.hasBrowser &&
-                         stackView.currentItem instanceof SettingsView
+                visible: false // moonlight-lts: that server is for official Moonlight
 
                 iconSource: "qrc:/res/discord.svg"
 
@@ -424,7 +423,7 @@ ApplicationWindow {
                 }
 
                 // TODO need to make sure browser is brought to foreground.
-                onClicked: Qt.openUrlExternally("https://github.com/moonlight-stream/moonlight-docs/wiki/Setup-Guide");
+                onClicked: Qt.openUrlExternally("https://github.com/Adam4125-officiel/moonlight-desktop-lts/wiki"); // moonlight-lts: our wiki
 
                 Keys.onDownPressed: {
                     stackView.currentItem.forceActiveFocus(Qt.TabFocus)
