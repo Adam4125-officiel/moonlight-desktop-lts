@@ -46,6 +46,12 @@ CenteredGridView {
 
     function pairingComplete(error)
     {
+        // moonlight-lts: one-time-PIN pairing has its own dialog
+        if (otpPairDialog.pairingInProgress) {
+            otpPairDialog.pairingComplete(error)
+            return
+        }
+
         // Ignore stale pairing completions if the dialog was already cancelled
         if (!pairDialog.pairingInProgress) {
             return
@@ -200,6 +206,12 @@ CenteredGridView {
                     onTriggered: computerModel.wakeComputer(index)
                     visible: !model.online && model.wakeable
                 }
+                // moonlight-lts: secondary to selecting the PC, which starts normal pairing
+                NavigableMenuItem {
+                    text: qsTr("Pair with one-time PIN (Apollo)")
+                    onTriggered: otpPairDialog.openFor(model.uuid, model.name)
+                    visible: model.online && !model.paired && model.serverSupported
+                }
                 NavigableMenuItem {
                     text: qsTr("Test Network")
                     onTriggered: {
@@ -325,6 +337,12 @@ CenteredGridView {
         onRejected: {
             // FIXME: We should interrupt pairing here
         }
+    }
+
+    // moonlight-lts
+    OtpPairDialog {
+        id: otpPairDialog
+        computerModel: pcGrid.computerModel
     }
 
     NavigableMessageDialog {

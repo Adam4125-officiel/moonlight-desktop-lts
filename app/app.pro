@@ -206,6 +206,11 @@ SOURCES += \
     backend/systemproperties.cpp \
     wm.cpp
 
+# moonlight-lts: one-time-PIN pairing
+SOURCES += lts/pairing/otpauth.cpp
+HEADERS += lts/pairing/otpauth.h
+RESOURCES += lts/pairing/pairing.qrc
+
 HEADERS += \
     SDL_compat.h \
     backend/nvaddress.h \

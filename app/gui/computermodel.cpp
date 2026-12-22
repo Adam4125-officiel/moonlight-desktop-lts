@@ -1,4 +1,5 @@
 #include "computermodel.h"
+#include "lts/pairing/otpauth.h" // moonlight-lts
 
 #include <QRunnable>
 #include <QThreadPool>
@@ -232,6 +233,27 @@ void ComputerModel::pairComputer(int computerIndex, QString pin)
 
     m_PairingComputerUuid = m_Computers[computerIndex]->uuid;
     m_ComputerManager->pairHost(m_Computers[computerIndex], pin);
+}
+
+// moonlight-lts
+QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString passphrase)
+{
+    if (!OtpAuth::isValidPin(pin)) {
+        return tr("The PIN must be the 4 digits shown by the host.");
+    }
+    if (!OtpAuth::isValidPassphrase(passphrase)) {
+        return tr("The passphrase must have at least 4 characters.");
+    }
+
+    for (const QSharedPointer<NvComputer>& computer : std::as_const(m_Computers)) {
+        if (computer->uuid == uuid) {
+            m_PairingComputerUuid = uuid;
+            m_ComputerManager->pairHostWithOtp(computer, pin, passphrase);
+            return QString();
+        }
+    }
+
+    return tr("This PC is no longer in the list.");
 }
 
 void ComputerModel::handlePairingCompleted(QSharedPointer<NvComputer> computer, QString error)

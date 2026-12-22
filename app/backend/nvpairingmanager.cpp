@@ -2,9 +2,15 @@
 
 #include <Limelight.h>
 
+#include "lts/pairing/otpauth.h" // moonlight-lts
+
 #include <QDebug>
+#include <QRandomGenerator>
 #include <QScopedPointer>
 #include <QUrl>
+
+// moonlight-lts: Apollo answers one-time-PIN requests at once. A host that ignores otpauth waits for a PIN instead.
+#define OTP_REQUEST_TIMEOUT_MS 10000
 
 namespace {
 struct PairingContextDeleter
@@ -33,11 +39,25 @@ NvPairingManager::~NvPairingManager()
 {
 }
 
+// moonlight-lts
+bool NvPairingManager::isApolloHost()
+{
+    // Apollo always sends this element, with the value 0 over HTTP. Other hosts don't have it.
+    return !NvHTTP::getXmlString(m_Http.getServerInfo(NvHTTP::NVLL_ERROR), "Permission").isEmpty();
+}
+
 NvPairingManager::PairState
-NvPairingManager::pair(QString appVersion, QString pin, QSslCertificate& serverCert)
+NvPairingManager::pair(QString appVersion, QString pin, QSslCertificate& serverCert, QString otpPassphrase)
 {
     QByteArray uniqueIdUtf8 = m_Http.useTrueUid() ? IdentityManager::get()->getUniqueId().toUtf8()
                                                    : QByteArray("0123456789ABCDEF");
+    // moonlight-lts: the host uses this ID only to tell pairing sessions apart, and refuses a new session while a
+    // cancelled normal pairing with the same ID still waits for its PIN (5 minutes). So use a new one.
+    const bool useOtp = !otpPassphrase.isNull();
+    bool otpSent = false;
+    if (useOtp) {
+        uniqueIdUtf8 = QByteArray::number(QRandomGenerator::system()->generate64(), 16).rightJustified(16, '0');
+    }
     QByteArray pinUtf8 = pin.toUtf8();
     QByteArray clientCertPem = IdentityManager::get()->getCertificate();
     QByteArray clientKeyPem = IdentityManager::get()->getPrivateKey();
@@ -97,6 +117,18 @@ NvPairingManager::pair(QString appVersion, QString pin, QSslCertificate& serverC
         }
 
         QUrl url = buildRequestUrl(req.data());
+        // moonlight-lts: add otpauth to the first pairing request (getservercert), or don't send it at all
+        const bool isOtpRequest = useOtp && !otpSent && url.path() == "/pair";
+        if (isOtpRequest) {
+            QByteArray query(req->query);
+            if (!OtpAuth::appendToQuery(query, pin, otpPassphrase)) {
+                qCritical() << "Failed to prepare the one-time PIN request";
+                return PairState::FAILED;
+            }
+            url.setQuery(QString::fromUtf8(query));
+            otpSent = true;
+            qInfo() << "Sending one-time PIN pairing request";
+        }
         QByteArray postBody;
         const QByteArray* postBodyPtr = nullptr;
         if (req->postBody != nullptr) {
@@ -111,7 +143,12 @@ NvPairingManager::pair(QString appVersion, QString pin, QSslCertificate& serverC
             prevBody = m_Http.openConnectionToByteArray(url,
                                                         postBodyPtr,
                                                         contentType,
-                                                        static_cast<int>(req->timeoutMs));
+                                                        // moonlight-lts: NVLL_NONE keeps otpauth out of the log
+                                                        isOtpRequest ? OTP_REQUEST_TIMEOUT_MS : static_cast<int>(req->timeoutMs),
+                                                        isOtpRequest ? NvHTTP::NVLL_NONE : NvHTTP::NVLL_VERBOSE);
+            if (isOtpRequest) {
+                NvHTTP::verifyResponseStatus(QString::fromUtf8(prevBody)); // moonlight-lts: report the host's reason
+            }
         }
         catch (...) {
             PHTTP_REQUEST_DATA unpairReqData = nullptr;

@@ -41,6 +41,10 @@ public:
 
     Q_INVOKABLE void pairComputer(int computerIndex, QString pin);
 
+    // moonlight-lts: returns an error message for invalid input, otherwise pairingCompleted() follows.
+    // Takes the UUID because the list can change while the user types.
+    Q_INVOKABLE QString pairComputerWithOtp(QString uuid, QString pin, QString passphrase);
+
     Q_INVOKABLE void testConnectionForComputer(int computerIndex);
 
     Q_INVOKABLE void wakeComputer(int computerIndex);
