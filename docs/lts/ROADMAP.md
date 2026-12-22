@@ -32,7 +32,7 @@ confirmed it works.
 | `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
 | `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
-Not started: wiki, running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
+The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
 
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
@@ -52,6 +52,5 @@ While that waits: step 5, then step 4 on branches that stay out of `master` unti
 ## Needs the owner
 
 - Before `v1.0.0-rc.1`: signing key pairs (primary and recovery); `release` environment, created with its reviewer and `v*` tag
-  policy and without administrator bypass **before** the secret is added; a ruleset against moving or deleting `v*` tags.
-- A `gh` token on the build machine that can't approve deployments or change environments, secrets or settings.
+  policy **before** the secret is added; a ruleset against moving or deleting `v*` tags.
 - Real streaming tests on Windows.
