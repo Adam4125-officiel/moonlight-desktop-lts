@@ -135,10 +135,11 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].scanCode = SDL_SCANCODE_K;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].enabled = WMUtils::isRunningDesktopEnvironment();
 
-    // moonlight-lts: while this is disabled, the host gets the keys as before
+    // moonlight-lts: while this is disabled, the host gets the keys as before. R is the same key on QWERTY, AZERTY
+    // and QWERTZ: with A, AZERTY users would hit the quit combo on hosts without this.
     m_SpecialKeyCombos[KeyComboServerCommands].keyCombo = KeyComboServerCommands;
-    m_SpecialKeyCombos[KeyComboServerCommands].keyCode = SDLK_a;
-    m_SpecialKeyCombos[KeyComboServerCommands].scanCode = SDL_SCANCODE_A;
+    m_SpecialKeyCombos[KeyComboServerCommands].keyCode = SDLK_r;
+    m_SpecialKeyCombos[KeyComboServerCommands].scanCode = SDL_SCANCODE_R;
     m_SpecialKeyCombos[KeyComboServerCommands].enabled = m_ServerCommands.isAvailable();
 
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
