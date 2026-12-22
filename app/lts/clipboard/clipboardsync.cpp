@@ -261,7 +261,11 @@ void ClipboardSync::processReplies()
         return;
     }
 
-    if (std::exchange(m_Running, Action::None) == Action::Send) {
+    const Action finished = std::exchange(m_Running, Action::None);
+    if (reply->status == ClipboardTransport::Status::Unknown) {
+        stop();
+    }
+    else if (finished == Action::Send) {
         handleSendReply(*reply);
     }
     else {

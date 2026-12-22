@@ -678,6 +678,33 @@ private slots:
         QCOMPARE(f.host->gets, gets);
     }
 
+    void unknownRequestStopsEverything()
+    {
+        // On the first fetch, on a later one, and on a send
+        for (int i = 0; i < 3; i++) {
+            Fixture f;
+            if (i > 0) {
+                f.gain();
+            }
+            (i < 2 ? f.host->getReply : f.host->postReply) = Reply { Status::Unknown, {} };
+            f.local.copy("one");
+            if (i == 1) {
+                f.lose();
+            }
+            f.gain();
+            const int calls = f.local.calls;
+            const int gets = f.host->gets;
+            QCOMPARE(f.host->posts.size(), i == 2 ? 1 : 0);
+
+            f.local.copy("two");
+            f.gain();
+            f.lose();
+            QCOMPARE(f.host->posts.size(), i == 2 ? 1 : 0);
+            QCOMPARE(f.host->gets, gets);
+            QCOMPARE(f.local.calls, calls);
+        }
+    }
+
     void errorDocumentWithHttp200()
     {
         // From a host that doesn't know the request. Nothing more is sent to it.

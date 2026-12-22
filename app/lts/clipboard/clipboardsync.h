@@ -55,7 +55,8 @@ public:
     enum class Status
     {
         Failed,   // No reply or any other error, including HTTP 500 (clipboard busy). May work next time.
-        Denied,   // HTTP 4xx: no permission. Not tried again during this stream.
+        Denied,   // HTTP 4xx: no permission. This direction isn't tried again during this stream.
+        Unknown,  // HTTP 404: the host doesn't know the request. Nothing is tried again during this stream.
         TooLarge, // The host's text is longer than ClipboardSync::MAX_TRANSFER_BYTES
         Ok        // HTTP 200, which is not yet a success: stock hosts may send it with an error document
     };
