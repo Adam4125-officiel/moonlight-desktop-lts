@@ -1,5 +1,5 @@
-# Installs official Moonlight, then ours beside it, then uninstalls ours, and checks that official Moonlight's
-# install and data never change. Only for a throwaway CI runner, see installer-test-helpers.ps1.
+# Installs official Moonlight, then ours beside it, starts and closes our app, then uninstalls ours, and checks that
+# official Moonlight's install and data never change. Only for a throwaway CI runner, see installer-test-helpers.ps1.
 param(
     [Parameter(Mandatory = $true)][string]$Installer,
     [Parameter(Mandatory = $true)][string]$ExpectedVersion,
@@ -19,15 +19,27 @@ Assert (-not (Test-Path -LiteralPath $ours.InstallDir)) "$($ours.InstallDir) doe
 # 1. Official Moonlight, with planted data
 $baseline = @(Install-Official $official)
 
-# 2. Ours, beside it
-Invoke-Setup $Installer @('/install', '/quiet') 'lts-install'
+# 2. Ours, beside it. The updater starts the installer with this lock on it: others can only read the file.
+$lock = [System.IO.File]::Open($Installer, 'Open', 'Read', 'Read')
+try {
+    Invoke-Setup $Installer @('/install', '/quiet') 'lts-install'
+}
+finally {
+    $lock.Dispose()
+}
 Assert-Installed $ours
 Assert-InstallRecord $ours.InstallDir
 Assert-OurVersion $ours $ExpectedVersion
 Assert-SameSnapshot $baseline @(Get-ProductSnapshot $official) 'official-after-install' `
     'official Moonlight unchanged after installing ours'
 
-# 3. Uninstall ours. Plant data like the app writes, which only the installer's cleanup removes.
+# 3. The app itself starts, loads its GUI, checks for updates and closes
+$app = Start-OurApp $ours 'app'
+Stop-OurApp $app 'app'
+Assert-SameSnapshot $baseline @(Get-ProductSnapshot $official) 'official-after-app' `
+    'official Moonlight unchanged after running ours'
+
+# 4. Uninstall ours. Plant data like the app writes, which only the installer's cleanup removes.
 $settingsKey = Join-Path $ours.RegistryKey 'Moonlight'
 New-Item -Path $settingsKey -Force | Out-Null
 New-ItemProperty -LiteralPath $settingsKey -Name 'LtsSentinel' -Value 'our settings' -PropertyType String | Out-Null

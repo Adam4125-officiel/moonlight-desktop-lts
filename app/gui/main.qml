@@ -382,6 +382,12 @@ ApplicationWindow {
                 visible: false
 
                 onClicked: {
+                    // moonlight-lts: copies that can't update themselves open our release page below
+                    if (AutoUpdateChecker.updater.canInstall) {
+                        ltsUpdateDialog.open()
+                        return
+                    }
+
                     if (SystemProperties.hasBrowser) {
                         Qt.openUrlExternally(browserUrl);
                     }
@@ -396,7 +402,10 @@ ApplicationWindow {
 
                 Component.onCompleted: {
                     AutoUpdateChecker.onUpdateAvailable.connect(updateAvailable)
-                    AutoUpdateChecker.start()
+                    // moonlight-lts: command line launches have no toolbar to show an update in
+                    if (isGuiLaunch) {
+                        AutoUpdateChecker.start()
+                    }
                 }
 
                 Keys.onDownPressed: {
@@ -531,6 +540,11 @@ ApplicationWindow {
             // start streaming, so fake it by wiping out the text each time.
             text = ""
         }
+    }
+
+    // moonlight-lts: installs the update that updateButton announces
+    LtsUpdateDialog {
+        id: ltsUpdateDialog
     }
 
     NavigableDialog {

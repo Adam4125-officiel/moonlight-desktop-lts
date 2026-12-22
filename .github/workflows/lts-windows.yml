@@ -18,13 +18,43 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  # Everything that needs no Windows. First, so that a tag with missing keys or release notes fails right away.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Every build checks keys that are there, so that a mistake shows up long before a tag. Tags need them.
+      - name: Check the public keys of the updater
+        run: ./scripts/lts/release.sh check-keys ${{ !startsWith(github.ref, 'refs/tags/') && '--allow-none' || '' }}
+
+      - name: Check the changelog
+        if: startsWith(github.ref, 'refs/tags/')
+        run: ./scripts/lts/release.sh check-changelog "${GITHUB_REF_NAME#v}"
+
+      - name: Test the signing script
+        run: ./scripts/lts/test-sign-release.sh
+
+      - name: Test the release script
+        run: ./scripts/lts/test-release.sh
+
+      - name: Test the key setup
+        run: ./scripts/lts/test-setup-keys.sh
+
   build:
+    needs: checks
     runs-on: windows-2025
     timeout-minutes: 90
     env:
       # Same as build-win-mac.yml. CI_VERSION must stay unset, so file names and portable.dat follow version.txt.
       LTS_QT_VERSION: 6.12.1
     outputs:
+      commit: ${{ steps.version.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
       msi_version: ${{ steps.version.outputs.msi_version }}
     steps:
@@ -51,7 +81,18 @@ jobs:
             exit 1
           }
           Write-Host "Version $version, Windows version $msiVersion"
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`nmsi_version=$msiVersion`n")
+          $commit = & git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "commit=$commit`nversion=$version`nmsi_version=$msiVersion`n")
+
+      # The owner runs these scripts in Git Bash, which has other tools than Linux
+      - name: Test the scripts for the owner in Git Bash
+        shell: bash
+        run: |
+          command -v openssl
+          openssl version
+          ./scripts/lts/test-setup-keys.sh
+          ./scripts/lts/test-sign-release.sh
 
       - name: Download dependencies
         run: powershell ./setup-deps.ps1
@@ -65,6 +106,14 @@ jobs:
           tools: tools_qtcreator_gui
           version: ${{ env.LTS_QT_VERSION }}
           aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Unit tests
+        shell: cmd
+        run: |
+          set "PATH=%QT_PATH%;%PATH%"
+          scripts\lts\run-unit-tests.bat
+        env:
+          QT_PATH: ${{ runner.workspace }}\Qt\${{ env.LTS_QT_VERSION }}\msvc2022_64\bin
 
       - name: Install Qt ARM64
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
@@ -186,3 +235,117 @@ jobs:
           name: coexistence-logs
           path: ${{ runner.temp }}\coexistence-logs
           if-no-files-found: warn
+
+  # The two jobs below only exist for tags. "sign" waits until the owner approves it in the environment "release", which
+  # holds the only copy of the key that GitHub has. Neither job runs anything out of the packages.
+  sign:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, build, coexistence]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    env:
+      LTS_COMMIT: ${{ needs.build.outputs.commit }}
+      LTS_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: MoonlightDesktopLTS-{installer,portable-x64,portable-arm64,checksums}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+
+      - name: Check the packages
+        run: |
+          [[ "v$LTS_VERSION" == "$GITHUB_REF_NAME" ]]
+          ./scripts/lts/release.sh check-tag "$GITHUB_REF_NAME" "$LTS_COMMIT"
+          ./scripts/lts/release.sh check-keys
+          ./scripts/lts/release.sh check-files "$RUNNER_TEMP/release" "$LTS_VERSION"
+
+      - name: Sign the installer
+        run: |
+          key=$UPDATE_SIGNING_KEY
+          unset UPDATE_SIGNING_KEY
+          [[ -n "$key" ]] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set in the environment release"; exit 1; }
+          primary=$(./scripts/lts/release.sh key primary)
+          installer="$RUNNER_TEMP/release/MoonlightDesktopLTS-Setup-$LTS_VERSION.exe"
+          printf '%s\n' "$key" | ./scripts/lts/sign-release.sh sign --key - --expect-pubkey "$primary" \
+            --installer "$installer" --version "$LTS_VERSION" --out "$installer.sig"
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+
+      - name: Verify the signature
+        run: ./scripts/lts/release.sh check-files "$RUNNER_TEMP/release" "$LTS_VERSION" --signed
+
+      - name: Upload signature
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonlightDesktopLTS-signature-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}/release/MoonlightDesktopLTS-Setup-${{ needs.build.outputs.version }}.exe.sig
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      LTS_COMMIT: ${{ needs.build.outputs.commit }}
+      LTS_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      # The whole history, to find the upstream base
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download packages
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: MoonlightDesktopLTS-{installer,portable-x64,portable-arm64,checksums,signature}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+
+      - name: Check the packages and the signature
+        run: |
+          [[ "v$LTS_VERSION" == "$GITHUB_REF_NAME" ]]
+          ./scripts/lts/release.sh check-files "$RUNNER_TEMP/release" "$LTS_VERSION" --signed
+
+      # --no-tags: upstream's tags would collide with ours
+      - name: Write the release text
+        run: |
+          git fetch --quiet --no-tags https://github.com/moonlight-stream/moonlight-qt.git refs/heads/master
+          base=$(git merge-base HEAD FETCH_HEAD)
+          ./scripts/lts/release.sh notes "$LTS_VERSION" "$base" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # After a key was replaced, older versions would reject an update that only the new key signed. It stays a draft,
+      # which the app ignores, until the owner has appended a signature. See docs/lts/FEATURE-updater.md.
+      - name: Create the release
+        run: |
+          options=(--verify-tag --title "Moonlight Desktop LTS $LTS_VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+          [[ "$LTS_VERSION" != *-rc.* ]] || options+=(--prerelease)
+          if ! ./scripts/lts/release.sh check-old-versions "$RUNNER_TEMP/release" "$LTS_VERSION"; then
+            options+=(--draft)
+            echo "::warning::This release is a DRAFT: older versions need a signature by a key that they trust."
+          fi
+          ./scripts/lts/release.sh check-tag "$GITHUB_REF_NAME" "$LTS_COMMIT"
+          cd "$RUNNER_TEMP/release"
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" \
+            "MoonlightDesktopLTS-Setup-$LTS_VERSION.exe" \
+            "MoonlightDesktopLTS-Setup-$LTS_VERSION.exe.sig" \
+            "MoonlightDesktopLTS-Portable-x64-$LTS_VERSION.zip" \
+            "MoonlightDesktopLTS-Portable-arm64-$LTS_VERSION.zip" \
+            SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
