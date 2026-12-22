@@ -6,7 +6,7 @@ Keep this accurate enough for a cold restart.
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
 | 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1). App never launched by a human yet |
-| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | updater merged (PR #12), waiting for the owner's signing setup |
+| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | updater merged (PR #12), `v1.0.0-rc.1` built and waiting for approval |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | done (2026-12-22, PR #3) |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | |
@@ -42,13 +42,10 @@ install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Both public keys (`release.sh import-keys`, see `FEATURE-updater.md`).
-- The owner's signing setup (below).
+- Approval of the release build.
 
 While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
 
 ## Needs the owner
 
-- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery); `release` environment, created with its reviewer and `v*` tag
-  policy **before** the secret is added; a ruleset against moving or deleting `v*` tags.
 - Real streaming tests on Windows.
