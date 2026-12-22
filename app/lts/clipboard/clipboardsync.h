@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QByteArrayList>
 #include <QString>
 
 #include <functional>
@@ -149,9 +150,11 @@ private:
     quint32 m_StartSequence = 0;
     std::optional<quint32> m_HandledSequence;
 
-    // Hashes of the host's last known text, and of text that was sent without knowing if it arrived
+    // Hashes of the host's last known text, and of what was sent since the last success, newest last. Failed
+    // sends may have arrived, even late, and such text must not come back as if it were new.
+    static constexpr int MAX_SENT_HASHES = 16;
     std::optional<QByteArray> m_HostHash;
-    QByteArray m_SentHash;
+    QByteArrayList m_SentHashes;
 
     // m_HostHash was seen on the host since the stream window last had the focus, or during this focus
     bool m_HostHashIsCurrent = false;

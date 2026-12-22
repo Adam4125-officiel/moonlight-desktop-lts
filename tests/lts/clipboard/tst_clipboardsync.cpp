@@ -657,6 +657,46 @@ private slots:
         QCOMPARE(f.host->posts, (QByteArrayList { "one", "two" }));
     }
 
+    void severalSendsTimeOut()
+    {
+        // Any of them may have arrived, in any order
+        Fixture f;
+        f.host->text = "old";
+        f.gain();
+        f.host->postReply = Reply { Status::Failed, {} };
+        for (const char* text : { "one", "two", "three" }) {
+            f.local.copy(text);
+            f.gain();
+        }
+        for (const char* text : { "old", "one", "three", "two" }) {
+            f.host->text = text;
+            f.lose();
+        }
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.local.text, QString("three"));
+
+        // Later, the same text can be a new copy on the host
+        f.host->postReply.reset();
+        f.gain();
+        QCOMPARE(f.host->text, QByteArray("three"));
+        f.host->text = "one";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "one" });
+
+        // The list doesn't grow forever
+        f.host->postReply = Reply { Status::Failed, {} };
+        for (int i = 0; i < 100; i++) {
+            f.local.copy(QString::number(i));
+            f.gain();
+        }
+        f.host->text = "99";
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+        f.host->text = "0";
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 2);
+    }
+
     void deniedDirectionStops()
     {
         Fixture f;

@@ -120,7 +120,7 @@ void ClipboardSync::stop()
     m_Config = Config();
     m_Next = Action::None;
     m_HostHash.reset();
-    m_SentHash.clear();
+    m_SentHashes.clear();
 
     {
         QMutexLocker locker(&m_Shared->lock);
@@ -200,7 +200,11 @@ void ClipboardSync::send()
             // Sending the same text again would remove its formatting on the host
             if (!m_HostHashIsCurrent || m_HostHash != bodyHash) {
                 m_RequestSequence = clip.sequence;
-                m_SentHash = bodyHash;
+                m_SentHashes.removeOne(bodyHash);
+                m_SentHashes.append(bodyHash);
+                if (m_SentHashes.size() > MAX_SENT_HASHES) {
+                    m_SentHashes.removeFirst();
+                }
                 request(Action::Send, body);
                 return;
             }
@@ -285,7 +289,8 @@ void ClipboardSync::handleSendReply(const ClipboardTransport::Reply& reply)
         }
 
         m_HandledSequence = m_RequestSequence;
-        m_HostHash = std::exchange(m_SentHash, QByteArray());
+        m_HostHash = m_SentHashes.last();
+        m_SentHashes.clear();
         // If the focus was lost in the meantime, a fetch is waiting
         m_HostHashIsCurrent = m_Next != Action::Fetch;
         return;
@@ -293,7 +298,7 @@ void ClipboardSync::handleSendReply(const ClipboardTransport::Reply& reply)
 
     if (reply.status == ClipboardTransport::Status::Denied) {
         m_Config.canSend = false;
-        m_SentHash.clear();
+        m_SentHashes.removeLast();
     }
     // Otherwise the text is sent again when the focus comes back
 }
@@ -339,7 +344,7 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
     }
 
     const QByteArray textHash = hash(utf8);
-    const bool isNew = m_HostHash && m_HostHash != textHash && m_SentHash != textHash;
+    const bool isNew = m_HostHash && m_HostHash != textHash && !m_SentHashes.contains(textHash);
 
     if (isNew) {
         text.replace(u'\n', QLatin1String("\r\n"));
@@ -353,9 +358,10 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
             return;
         }
         // else something was copied here in the meantime, and the newest copy wins
+
+        m_SentHashes.clear();
     }
 
     m_HostHash = textHash;
     m_HostHashIsCurrent = m_Next != Action::Fetch;
-    m_SentHash.clear();
 }
