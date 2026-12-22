@@ -27,3 +27,9 @@ RC numbers therefore stop at 98. The updater compares the real versions, never t
   exe. A tag must equal `v` + `version.txt`. Leave `CI_VERSION` unset: it changes file names and disables portable mode.
 - `coexistence`: installs official Moonlight, then ours, uninstalls ours, and compares everything that belongs to the
   official install (`scripts/lts/test-coexistence.ps1`). x64 only.
+
+`scripts/lts/collect-release.ps1` copies the packages to `build/release` under their release names and writes
+`SHA256SUMS.txt`.
+
+`scripts/lts/test-upgrade.ps1` installs an older build into a custom folder and updates it. It isn't part of PR runs. From
+`v1.0.0-rc.2` on, run it before each release with the last published release as the old version.

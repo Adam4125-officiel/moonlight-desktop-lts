@@ -4,6 +4,7 @@
 #include "backend/computermanager.h"
 
 #include "SDL_compat.h"
+#include "lts/servercommands/servercommands.h" // moonlight-lts
 
 #include <QSet>
 #include <QStringList>
@@ -165,6 +166,9 @@ public:
     static
     QString getUnmappedGamepads();
 
+    // moonlight-lts
+    ServerCommands& serverCommands() { return m_ServerCommands; }
+
 private:
     enum KeyCombo {
         KeyComboQuit,
@@ -178,6 +182,7 @@ private:
         KeyComboTogglePointerRegionLock,
         KeyComboQuitAndExit,
         KeyComboToggleKeyboardGrab,
+        KeyComboServerCommands, // moonlight-lts
         KeyComboMax
     };
 
@@ -261,6 +266,8 @@ private:
     SDL_TimerID m_DragTimer;
     char m_DragButton;
     int m_NumFingersDown;
+
+    ServerCommands m_ServerCommands; // moonlight-lts
 
     static const int k_ButtonMap[];
 };

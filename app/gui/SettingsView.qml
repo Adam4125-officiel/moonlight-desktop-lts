@@ -1002,6 +1002,92 @@ Flickable {
             }
         }
 
+        // moonlight-lts: begin
+        GroupBox {
+            id: apolloSettingsGroupBox
+            width: (parent.width - (parent.leftPadding + parent.rightPadding))
+            padding: 12
+            title: "<font color=\"skyblue\">" + qsTr("Apollo Host Settings") + "</font>"
+            font.pointSize: 12
+
+            Column {
+                anchors.fill: parent
+                spacing: 5
+
+                Label {
+                    width: parent.width
+                    text: qsTr("These settings only apply to hosts running Apollo on Windows, when an app is started. Quit a running app for changes to take effect.")
+                    font.pointSize: 9
+                    wrapMode: Text.Wrap
+                }
+
+                CheckBox {
+                    id: apolloVirtualDisplayCheck
+                    width: parent.width
+                    text: qsTr("Use a virtual display")
+                    font.pointSize: 12
+                    checked: StreamingPreferences.apolloVirtualDisplay
+                    onCheckedChanged: {
+                        StreamingPreferences.apolloVirtualDisplay = checked
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 5000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("The host creates a display that matches your stream's resolution and frame rate, instead of streaming one of its own displays.")
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTr("Host resolution scale factor")
+                    font.pointSize: 12
+                    wrapMode: Text.Wrap
+                }
+
+                AutoResizingComboBox {
+                    // ignore setting the index at first, and actually set it when the component is loaded
+                    Component.onCompleted: {
+                        var saved_scale = StreamingPreferences.apolloScaleFactor
+
+                        // Keep a value that was set outside of this page
+                        var index = 0
+                        while (index < apolloScaleListModel.count && apolloScaleListModel.get(index).val < saved_scale) {
+                            index++
+                        }
+                        if (index === apolloScaleListModel.count || apolloScaleListModel.get(index).val !== saved_scale) {
+                            apolloScaleListModel.insert(index, {"text": saved_scale + "%", "val": saved_scale})
+                        }
+
+                        currentIndex = index
+                        activated(currentIndex)
+                    }
+
+                    id: apolloScaleComboBox
+                    textRole: "text"
+                    model: ListModel {
+                        id: apolloScaleListModel
+                        ListElement { text: "50%"; val: 50 }
+                        ListElement { text: "75%"; val: 75 }
+                        ListElement { text: "100%"; val: 100 }
+                        ListElement { text: "125%"; val: 125 }
+                        ListElement { text: "150%"; val: 150 }
+                        ListElement { text: "175%"; val: 175 }
+                        ListElement { text: "200%"; val: 200 }
+                    }
+                    // ::onActivated must be used, as it only listens for when the index is changed by a human
+                    onActivated : {
+                        StreamingPreferences.apolloScaleFactor = apolloScaleListModel.get(currentIndex).val
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 5000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("The host's display resolution is your stream's resolution multiplied by this factor. The stream's resolution doesn't change. Best used with a virtual display, because a physical display may not support the resulting resolution.")
+                }
+            }
+        }
+        // moonlight-lts: end
+
         GroupBox {
             id: uiSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))
