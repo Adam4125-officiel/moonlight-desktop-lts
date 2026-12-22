@@ -1,5 +1,6 @@
 #include "tst_updatedownloader.h"
 
+#include "testserver.h"
 #include "updatedownloader.h"
 
 #include <QPointer>
@@ -8,8 +9,6 @@
 #include <QSslConfiguration>
 #include <QSslKey>
 #include <QSslServer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -17,7 +16,6 @@
 #include <openssl/x509.h>
 
 #include <algorithm>
-#include <functional>
 #include <memory>
 
 #ifdef Q_OS_LINUX
@@ -29,74 +27,6 @@ namespace {
 
 constexpr int k_TestStallTimeoutMs = 400;
 const QUrl k_Url("https://github.com/file");
-
-using Handler = std::function<void(QTcpSocket*)>;
-
-// Answers each request with the handler of its path
-class TestServer
-{
-public:
-    explicit TestServer(QTcpServer* server = new QTcpServer()) : m_Server(server)
-    {
-        QObject::connect(server, &QTcpServer::pendingConnectionAvailable, server, [this] {
-            while (QTcpSocket* socket = m_Server->nextPendingConnection()) {
-                QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket] { read(socket); });
-                read(socket);
-            }
-        });
-        if (!server->listen(QHostAddress::LocalHost)) {
-            qFatal("Could not start the test server");
-        }
-    }
-
-    quint16 port() const { return m_Server->serverPort(); }
-
-    QHash<QByteArray, Handler> handlers;
-    QList<QByteArray> requests;
-
-private:
-    void read(QTcpSocket* socket)
-    {
-        const QByteArray request = socket->peek(socket->bytesAvailable());
-        if (!request.contains("\r\n\r\n")) {
-            return;
-        }
-        socket->readAll();
-        requests += request;
-        const Handler handler = handlers.value(request.split(' ').value(1));
-        if (handler) {
-            handler(socket);
-        }
-    }
-
-    std::unique_ptr<QTcpServer> m_Server;
-};
-
-// Sends the requests for https://<any host>/ to the test server instead. This is below the code under test: the
-// client still sees, checks and follows the https://github.com URLs. Production code can't get here, because only a
-// subclass can give the client another network manager.
-class TestNetwork : public QNetworkAccessManager
-{
-public:
-    TestNetwork(quint16 port, const QString& scheme) : m_Port(port), m_Scheme(scheme) {}
-
-protected:
-    QNetworkReply* createRequest(Operation operation, const QNetworkRequest& original, QIODevice* data) override
-    {
-        QNetworkRequest request(original);
-        QUrl url = original.url();
-        url.setScheme(m_Scheme);
-        url.setHost("127.0.0.1");
-        url.setPort(m_Port);
-        request.setUrl(url);
-        request.setRawHeader("X-Original-Host", original.url().host().toLatin1());
-        return QNetworkAccessManager::createRequest(operation, request, data);
-    }
-
-private:
-    quint16 m_Port;
-    QString m_Scheme;
-};
 
 class TestDownloader : public UpdateDownloader
 {
@@ -142,26 +72,6 @@ private:
     QTemporaryDir m_Dir;
 };
 
-Handler reply(const QByteArray& bytes, bool close = true)
-{
-    return [=](QTcpSocket* socket) {
-        socket->write(bytes);
-        if (close) {
-            socket->disconnectFromHost();
-        }
-    };
-}
-
-Handler ok(const QByteArray& body)
-{
-    return reply("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
-}
-
-Handler redirect(const QByteArray& location)
-{
-    return reply("HTTP/1.1 302 Found\r\nLocation: " + location + "\r\nContent-Length: 4\r\n\r\nbody");
-}
-
 // Sends the header, then blocks of the body until the client hangs up
 Handler endless(const QByteArray& header, const QByteArray& block, int intervalMs = 0)
 {
@@ -169,7 +79,7 @@ Handler endless(const QByteArray& header, const QByteArray& block, int intervalM
         socket->write(header);
         auto* timer = new QTimer(socket);
         QObject::connect(timer, &QTimer::timeout, socket, [=] {
-            if (socket->bytesToWrite() < 1000000) {
+            if (socket->state() == QAbstractSocket::ConnectedState && socket->bytesToWrite() < 1000000) {
                 socket->write(block);
             }
         });
@@ -433,9 +343,9 @@ void TestUpdateDownloader::refusesOtherStatus_data()
 void TestUpdateDownloader::refusesOtherStatus()
 {
     QFETCH(int, status);
-    const QByteArray body = status == 304 ? "" : "Content-Length: 5\r\n\r\nhello";
+    const QByteArray rest = status == 304 ? "\r\n" : "Content-Length: 5\r\n\r\nhello";
     TestServer server;
-    server.handlers["/file"] = reply("HTTP/1.1 " + QByteArray::number(status) + " x\r\n" + (body.isEmpty() ? "\r\n" : body));
+    server.handlers["/file"] = reply("HTTP/1.1 " + QByteArray::number(status) + " x\r\n" + rest);
     TestDownloader client(server);
     TestFile file;
     client.downloadToFile(k_Url, 100, file.path());
