@@ -7,7 +7,7 @@
 // never reuse the keys of another project. While the primary key is empty, updates are disabled.
 
 // Private half: secret of the protected "release" environment on GitHub.
-inline constexpr char UPDATE_PUBKEY_PRIMARY[] = "";
+inline constexpr char UPDATE_PUBKEY_PRIMARY[] = "a6dc270f6723cc9619e25e0585c012b8e8f0756c03b3190c550e362b76821aa5";
 
 // Private half: kept offline by the owner, used only if the primary key is lost or stolen.
-inline constexpr char UPDATE_PUBKEY_RECOVERY[] = "";
+inline constexpr char UPDATE_PUBKEY_RECOVERY[] = "c52799d21fdac9cbc308dd16fe17aba83c4669edc8b770659b839884b572059b";
