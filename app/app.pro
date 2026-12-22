@@ -206,6 +206,10 @@ SOURCES += \
     backend/systemproperties.cpp \
     wm.cpp
 
+# moonlight-lts: Apollo host support
+SOURCES += lts/apollo/apollohost.cpp
+HEADERS += lts/apollo/apollohost.h
+
 HEADERS += \
     SDL_compat.h \
     backend/nvaddress.h \

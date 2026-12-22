@@ -144,6 +144,7 @@ QString
 NvHTTP::getServerInfo(NvLogLevel logLevel, bool fastFail)
 {
     QString serverInfo;
+    m_ServerInfoOverHttps = false; // moonlight-lts
 
     // Check if we have a pinned cert and HTTPS port for this host yet
     if (!m_ServerCert.isNull() && httpsPort() != 0)
@@ -159,6 +160,7 @@ NvHTTP::getServerInfo(NvLogLevel logLevel, bool fastFail)
                                                 logLevel);
             // Throws if the request failed
             verifyResponseStatus(serverInfo);
+            m_ServerInfoOverHttps = true; // moonlight-lts
         }
         catch (const GfeHttpResponseException& e)
         {
@@ -367,6 +369,10 @@ NvHTTP::getAppList()
                     }
                     else if (XML_NAME_EQUALS(name, "IsAppCollectorGame")) {
                         app.isAppCollectorGame = xmlReader.readElementText() == "1";
+                    }
+                    // moonlight-lts: Apollo's app UUID
+                    else if (XML_NAME_EQUALS(name, "UUID")) {
+                        app.apolloUuid = ApolloHost::validateAppUuid(xmlReader.readElementText(QXmlStreamReader::SkipChildElements));
                     }
                     else {
                         xmlReader.skipCurrentElement();

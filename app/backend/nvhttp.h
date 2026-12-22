@@ -124,6 +124,9 @@ public:
     QString
     getServerInfo(NvLogLevel logLevel, bool fastFail = false);
 
+    // moonlight-lts: whether the last getServerInfo() reply came over HTTPS
+    bool isServerInfoOverHttps() const { return m_ServerInfoOverHttps; }
+
     static
     void
     verifyResponseStatus(QString xml);
@@ -219,4 +222,5 @@ private:
     QNetworkAccessManager* m_Nam;
     QSslCertificate m_ServerCert;
     bool m_UseTrueUid;
+    bool m_ServerInfoOverHttps = false; // moonlight-lts
 };
