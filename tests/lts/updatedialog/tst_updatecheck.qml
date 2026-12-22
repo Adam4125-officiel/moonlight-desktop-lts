@@ -60,6 +60,7 @@ Item {
                 { tag: "checking", state: "checking", text: "Checking for updates...", soon: false },
                 { tag: "up to date", state: "upToDate", text: "up to date", soon: true },
                 { tag: "failed", state: "failed", text: "check failed", soon: true },
+                { tag: "rate limit", state: "rateLimited", text: "Try again later", soon: true },
                 { tag: "available", state: "available", text: "Version 1.0.0-rc.2 is available", soon: false }
             ]
         }
@@ -67,9 +68,9 @@ Item {
         function test_states(data) {
             updater.checkState = data.state
             verify(status().indexOf(data.text) >= 0, status())
-            compare(status().indexOf("half a minute"), -1)
+            compare(status().indexOf("again in a minute"), -1)
             updater.checkedTooSoon = true
-            compare(status().indexOf("half a minute") >= 0, data.soon)
+            compare(status().indexOf("again in a minute") >= 0, data.soon)
 
             // The focus never gets lost
             verify(button().activeFocus && button().enabled)

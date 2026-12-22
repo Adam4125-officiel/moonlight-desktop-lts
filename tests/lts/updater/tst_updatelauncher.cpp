@@ -255,18 +255,26 @@ void TestUpdateLauncher::startsTheRestarter()
     QStringList added = folders();
     added.removeIf([&](const QString& name) { return before.contains(name); });
     QCOMPARE(added.size(), 1);
-    QDir folder(QDir::temp().filePath(added[0]));
+    const QString folder = QDir::temp().filePath(added[0]);
+    const QString copy = folder + "/MoonlightRestart.exe";
     QByteArray report;
-    QTRY_VERIFY_WITH_TIMEOUT((report = readFile(folder.filePath("MoonlightRestart.exe.txt"))).contains("done"), 15000);
+    QTRY_VERIFY_WITH_TIMEOUT((report = readFile(folder + ".txt")).contains("done"), 15000);
     qInfo("%s", report.constData());
-    QVERIFY(folder.removeRecursively() || QTest::qWaitFor([&] { return folder.removeRecursively(); }));
+    QVERIFY(QFile::remove(folder + ".txt"));
     QVERIFY(report.toLower().contains("\\system32\r\n"));
 
     // It can wait for the installer and for us, but do nothing else to them
     QVERIFY(report.contains(" wait=258 exit=1 terminate=0\r\nprocess2=" + QByteArray::number(GetCurrentProcessId()) +
                             " wait=258 exit=1 terminate=0\r\n"));
     QVERIFY(!report.contains("process1=0 "));
+
+    // One at a time. Stopping it leaves nothing behind, and doesn't touch the installer.
+    QVERIFY(!launcher.startRestarterFrom(fakeSetup(), &download.error));
+    QVERIFY(UpdateLauncher::isExeRunning(copy, 0));
+    launcher.stopRestarter();
+    QVERIFY(!QFile::exists(folder));
     QVERIFY(launcher.isRunning());
+    launcher.stopRestarter();
     keepRunning.stop();
     QTRY_VERIFY(!launcher.isRunning());
 }

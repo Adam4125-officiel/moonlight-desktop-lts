@@ -90,8 +90,9 @@ $restarterProcess = $null
 $started = Get-Date
 $code = Start-Setup $NewInstaller @('/passive') 'new-update' {
     param($setup)
+    # Like the app: at once, because the installer closes the window seconds later
     if ($restarts) {
-        $script:restarterProcess = Start-Restarter $restarter $setup $windowless
+        $script:restarterProcess = Start-Restarter $restarter $setup $window
     }
 }
 $ended = Get-Date

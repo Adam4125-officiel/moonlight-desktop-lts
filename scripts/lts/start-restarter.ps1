@@ -1,4 +1,4 @@
-# Does what the app does right before it quits for an update, see UpdateLauncher::startRestarter(): starts a copy of
+# Does what the app does right after it has started an installer, see UpdateLauncher::startRestarter(): starts a copy of
 # MoonlightRestart.exe that waits for the installer and for the old Moonlight. Dot-source it for the function
 # Start-Restarter, or run it with -Setup: then it plays the whole app, starting -Setup with administrator rights and
 # quitting. test-restart.ps1 runs it as another user, who has no access to the variables of that script.

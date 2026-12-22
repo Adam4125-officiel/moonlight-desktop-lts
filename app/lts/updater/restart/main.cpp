@@ -1,7 +1,7 @@
 // MoonlightRestart.exe: starts Moonlight again when the installer of an update has ended.
 //
 // Moonlight copies this program from the install folder to a temporary folder, because the installer replaces the
-// original, and starts it right before it quits. It never has more rights than Moonlight had. It starts one program at
+// original, and starts it right after the installer. It never has more rights than Moonlight had. It starts one program at
 // most, once: Moonlight.exe in the folder that the installer recorded in HKLM. It leaves nothing behind but its own
 // file, which Moonlight deletes later.
 //
@@ -21,7 +21,12 @@ namespace {
 
 constexpr DWORD k_InstallerTimeoutMs = 60 * 60 * 1000;
 constexpr DWORD k_OldMoonlightTimeoutMs = 2 * 60 * 1000;
-constexpr DWORD k_MessageTimeoutMs = 2 * 60 * 1000;
+
+// If Moonlight is not open, the message is all that the user finds when coming back to the PC
+constexpr DWORD k_MessageTimeoutMs = 60 * 60 * 1000;
+
+// Otherwise it is in front of Moonlight, where a gamepad can't close it
+constexpr DWORD k_ShortMessageTimeoutMs = 2 * 60 * 1000;
 
 // Closes itself
 class Handle
@@ -157,6 +162,11 @@ void show(RestartPlan::Message message, DWORD exitCode)
         text = L"The update was not installed. You still have the previous version.\n\nInstaller error: " +
             std::to_wstring(RestartPlan::errorCode(exitCode));
         break;
+    case RestartPlan::Message::StillRuns:
+        text = L"The installer has finished, but the Moonlight that was open before doesn't close.\n\n"
+               L"Close it, or restart your PC, and open Moonlight again.\n\nInstaller result: " +
+            std::to_wstring(RestartPlan::errorCode(exitCode));
+        break;
     case RestartPlan::Message::Broken:
         text = L"Moonlight could not be started after the update. Please install it again.\n\nInstaller result: " +
             std::to_wstring(RestartPlan::errorCode(exitCode));
@@ -164,8 +174,10 @@ void show(RestartPlan::Message message, DWORD exitCode)
     }
 
     // Nobody may be there to close it
+    static DWORD timeoutMs;
+    timeoutMs = message == RestartPlan::Message::NotInstalled ? k_ShortMessageTimeoutMs : k_MessageTimeoutMs;
     const HANDLE timeout = CreateThread(nullptr, 0, [](void*) -> DWORD {
-        Sleep(k_MessageTimeoutMs);
+        Sleep(timeoutMs);
         ExitProcess(0);
     }, nullptr, 0, nullptr);
     if (timeout) {
@@ -193,10 +205,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
         return 2;
     }
 
-    // It may take a while to quit. A hanging one is still there for the user to see.
-    if (WaitForSingleObject(oldMoonlight, k_OldMoonlightTimeoutMs) != WAIT_OBJECT_0) {
-        return 3;
-    }
+    // It may take a while to quit
+    RestartPlan::Situation situation;
+    situation.oldRuns = WaitForSingleObject(oldMoonlight, k_OldMoonlightTimeoutMs) != WAIT_OBJECT_0;
 
     const RestartPlan::Result result = RestartPlan::resultOf(exitCode);
     if (result != RestartPlan::Result::Installed) {
@@ -207,7 +218,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     const std::wstring folder = recordedInstallFolder();
     const std::wstring exe = folder + L"Moonlight.exe";
     BY_HANDLE_FILE_INFORMATION exeInfo = {};
-    RestartPlan::Situation situation;
     situation.sessionEnds = GetSystemMetrics(SM_SHUTTINGDOWN) != 0;
     situation.installed = !folder.empty() && identify(exe, &exeInfo);
     situation.running = situation.installed && isRunning(exeInfo);
@@ -215,7 +225,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     const RestartPlan::Plan plan = RestartPlan::plan(result, situation);
     if (plan.start && !startMoonlight(exe, folder)) {
         show(RestartPlan::Message::Broken, exitCode);
-        return 4;
+        return 3;
     }
     show(plan.message, exitCode);
     return 0;
