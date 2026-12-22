@@ -214,7 +214,7 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: qsTr("Pair with one-time PIN (Apollo)")
                     onTriggered: otpPairDialog.openFor(model.uuid, model.name)
-                    visible: model.online && !model.paired && model.serverSupported
+                    visible: model.online && !model.paired && model.serverSupported && model.apollo
                 }
                 NavigableMenuItem {
                     text: qsTr("Test Network")

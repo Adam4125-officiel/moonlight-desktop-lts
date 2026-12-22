@@ -20,7 +20,8 @@ class ComputerModel : public QAbstractListModel
         StatusUnknownRole,
         ServerSupportedRole,
         DetailsRole,
-        UuidRole
+        UuidRole,
+        ApolloRole // moonlight-lts: whether the host offers one-time-PIN pairing
     };
 
 public:

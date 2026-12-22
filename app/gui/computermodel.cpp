@@ -86,6 +86,8 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
     }
     case UuidRole:
         return computer->uuid;
+    case ApolloRole: // moonlight-lts: not copyApolloHost(), because we hold the lock
+        return computer->apolloHost.isApollo;
     default:
         return QVariant();
     }
@@ -115,6 +117,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[ServerSupportedRole] = "serverSupported";
     names[DetailsRole] = "details";
     names[UuidRole] = "uuid";
+    names[ApolloRole] = "apollo"; // moonlight-lts: one-time-PIN pairing
 
     return names;
 }
