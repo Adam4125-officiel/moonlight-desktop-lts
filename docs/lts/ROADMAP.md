@@ -26,8 +26,8 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
-| `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
+| `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #17 |
+| `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. Reviewed and fixed | after PR #17 and #11 |
 
 The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (`run-unit-tests.bat` runs the updater's).
 
@@ -42,8 +42,8 @@ install folder record (`FEATURE-updater.md`).
 
 **`v1.0.0-rc.2`: the step 4 features, and the first update from inside the app.**
 
-1. Clipboard sync: reviewed, nothing serious. Fixes in progress.
-2. `ci/all-unit-tests`: every suite in `tests/lts/` runs on Windows. PR #11 and #14 need it: their server command tests
+1. Clipboard sync: reviewed, fixed. Done.
+2. `ci/all-unit-tests` (PR #17): every suite in `tests/lts/` runs on Windows. PR #11 and #14 need it: their server command tests
    don't find SDL on Windows without it.
 3. Merge PR #11, then #14, each with green CI. (PR #5 and #4 are merged.)
 4. `version.txt`, changelog, `test-upgrade.ps1` with the published rc.1 as the old version, wiki pages for the Apollo features.
