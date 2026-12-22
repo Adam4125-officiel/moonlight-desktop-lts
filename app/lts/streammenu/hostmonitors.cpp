@@ -52,7 +52,8 @@ struct HostMonitors::Result
 // What the tasks may touch
 struct HostMonitors::Shared
 {
-    // The requests we are waiting for, or 0. A switch counts until the host's list shows it. A switch that is not sent yet must not end up in the next stream.
+    // The requests we are waiting for, or 0. A switch counts until the host's list shows it. One that is not sent yet
+    // must not end up in the next stream.
     std::atomic<quint32> loadId { 0 };
     std::atomic<quint32> switchId { 0 };
 
