@@ -12,6 +12,7 @@
 #include "video/decoder.h"
 #include "audio/renderers/renderer.h"
 #include "video/overlaymanager.h"
+#include "lts/clipboard/clipboardsync.h" // moonlight-lts
 
 class SupportedVideoFormatList : public QList<int>
 {
@@ -265,6 +266,7 @@ private:
     int m_FlushingWindowEventsRef;
     QStringList m_LaunchWarnings;
     bool m_ShouldExit;
+    std::unique_ptr<ClipboardSync> m_ClipboardSync; // moonlight-lts: null unless turned on and allowed
 
     bool m_AsyncConnectionSuccess;
     int m_PortTestResults;

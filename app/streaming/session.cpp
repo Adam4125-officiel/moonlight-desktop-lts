@@ -3,6 +3,7 @@
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
 #include "lts/apollo/apollolaunch.h" // moonlight-lts
+#include "lts/clipboard/clipboardstart.h" // moonlight-lts
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -1891,6 +1892,9 @@ void Session::interrupt()
 
 void Session::dispatchDeferredCleanup()
 {
+    // moonlight-lts: this doesn't wait, and nothing touches the clipboard after it
+    m_ClipboardSync.reset();
+
     // Interrupt the connection immediately so moonlight-common-c does not
     // spawn new termination callbacks before LiStopConnection() runs.
     LiInterruptConnection();
@@ -2107,6 +2111,11 @@ void Session::exec()
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);
 
+    // moonlight-lts: the first focus event is still in the queue
+    if (m_Preferences->apolloClipboardSync) {
+        m_ClipboardSync = startClipboardSync(*m_Computer);
+    }
+
     // Switch to async logging mode when we enter the SDL loop
     StreamUtils::enterAsyncLoggingMode();
 
@@ -2193,6 +2202,12 @@ void Session::exec()
             case SDL_CODE_SERVER_COMMANDS:
                 m_InputHandler->serverCommands().handleUserEvent(&event.user);
                 break;
+            // moonlight-lts
+            case SDL_CODE_CLIPBOARD:
+                if (m_ClipboardSync) {
+                    m_ClipboardSync->processReplies();
+                }
+                break;
             case SDL_CODE_MOUSE_EMULATION_TICK:
                 m_InputHandler->handleMouseEmulationTick((int)(uintptr_t)event.user.data1);
                 break;
@@ -2209,12 +2224,20 @@ void Session::exec()
                     m_AudioMuted = true;
                 }
                 m_InputHandler->notifyFocusLost();
+                // moonlight-lts
+                if (m_ClipboardSync) {
+                    m_ClipboardSync->focusLost();
+                }
                 break;
             case SDL_WINDOWEVENT_FOCUS_GAINED:
                 if (m_Preferences->muteOnFocusLoss) {
                     m_AudioMuted = false;
                 }
                 m_InputHandler->notifyFocusGained();
+                // moonlight-lts
+                if (m_ClipboardSync) {
+                    m_ClipboardSync->focusGained();
+                }
                 break;
             case SDL_WINDOWEVENT_LEAVE:
                 m_InputHandler->notifyMouseLeave();

@@ -55,6 +55,7 @@
 #define SER_RENDERER "renderer"
 #define SER_APOLLO_VIRTUALDISPLAY "apollovirtualdisplay" // moonlight-lts
 #define SER_APOLLO_SCALEFACTOR "apolloscalefactor" // moonlight-lts
+#define SER_APOLLO_CLIPBOARDSYNC "apolloclipboardsync" // moonlight-lts
 
 #define CURRENT_DEFAULT_VER 2
 
@@ -178,6 +179,7 @@ void StreamingPreferences::reload()
     apolloVirtualDisplay = settings.value(SER_APOLLO_VIRTUALDISPLAY, false).toBool();
     apolloScaleFactor = ApolloLaunch::validateScaleFactor(settings.value(SER_APOLLO_SCALEFACTOR,
                                                                          ApolloLaunch::DEFAULT_SCALE_FACTOR).toInt());
+    apolloClipboardSync = settings.value(SER_APOLLO_CLIPBOARDSYNC, false).toBool();
 
 
     // Perform default settings updates as required based on last default version
@@ -372,6 +374,7 @@ void StreamingPreferences::save()
     // moonlight-lts
     settings.setValue(SER_APOLLO_VIRTUALDISPLAY, apolloVirtualDisplay);
     settings.setValue(SER_APOLLO_SCALEFACTOR, apolloScaleFactor);
+    settings.setValue(SER_APOLLO_CLIPBOARDSYNC, apolloClipboardSync);
 }
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)
