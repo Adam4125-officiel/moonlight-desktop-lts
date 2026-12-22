@@ -11,6 +11,7 @@ namespace Overlay {
 enum OverlayType {
     OverlayDebug,
     OverlayStatusUpdate,
+    OverlayServerCommands, // moonlight-lts: top right
     OverlayMax
 };
 

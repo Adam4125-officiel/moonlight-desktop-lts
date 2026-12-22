@@ -210,6 +210,10 @@ SOURCES += \
 SOURCES += lts/apollo/apollohost.cpp lts/apollo/apollolaunch.cpp
 HEADERS += lts/apollo/apollohost.h lts/apollo/apollolaunch.h
 
+# moonlight-lts: server commands
+SOURCES += lts/servercommands/servercommandmenu.cpp lts/servercommands/servercommands.cpp
+HEADERS += lts/servercommands/servercommandmenu.h lts/servercommands/servercommands.h
+
 HEADERS += \
     SDL_compat.h \
     backend/nvaddress.h \

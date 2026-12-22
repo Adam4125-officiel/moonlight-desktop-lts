@@ -2189,6 +2189,10 @@ void Session::exec()
                 m_InputHandler->setAdaptiveTriggers((uint16_t)(uintptr_t)event.user.data1,
                                                     (DualSenseOutputReport *)event.user.data2);
                 break;
+            // moonlight-lts
+            case SDL_CODE_SERVER_COMMANDS:
+                m_InputHandler->serverCommands().handleUserEvent(&event.user);
+                break;
             case SDL_CODE_MOUSE_EMULATION_TICK:
                 m_InputHandler->handleMouseEmulationTick((int)(uintptr_t)event.user.data1);
                 break;
@@ -2387,6 +2391,10 @@ void Session::exec()
                     needsPostDecoderCreationCapture = false;
                 }
             }
+
+            // moonlight-lts: the new renderer doesn't have this overlay yet, and it must not stay
+            // invisible while its keys work
+            m_OverlayManager.setOverlayTextUpdated(Overlay::OverlayServerCommands);
 
             // Request an IDR frame to complete the reset
             LiRequestIdrFrame();
