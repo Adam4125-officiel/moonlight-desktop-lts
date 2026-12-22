@@ -206,6 +206,11 @@ SOURCES += \
     backend/systemproperties.cpp \
     wm.cpp
 
+# moonlight-lts: one-time-PIN pairing
+SOURCES += lts/pairing/otpauth.cpp
+HEADERS += lts/pairing/otpauth.h
+RESOURCES += lts/pairing/pairing.qrc
+
 # moonlight-lts: Apollo host support
 SOURCES += lts/apollo/apollohost.cpp lts/apollo/apollolaunch.cpp
 HEADERS += lts/apollo/apollohost.h lts/apollo/apollolaunch.h
