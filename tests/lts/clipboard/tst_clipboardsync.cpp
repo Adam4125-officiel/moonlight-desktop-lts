@@ -233,12 +233,6 @@ private slots:
         f.host->text = "two";
         f.lose();
         QCOMPARE(f.local.writes, QStringList { "two" });
-        for (int i = 0; i < 3; i++) {
-            f.gain();
-            f.lose();
-        }
-        QCOMPARE(f.host->posts.size(), 1);
-        QCOMPARE(f.local.writes.size(), 1);
 
         // Not even if the host doesn't answer in between
         f.host->getReply = Reply { Status::Failed, {} };
@@ -247,6 +241,13 @@ private slots:
         QCOMPARE(f.host->posts.size(), 1);
         f.host->getReply.reset();
         f.lose();
+
+        for (int i = 0; i < 3; i++) {
+            f.gain();
+            f.lose();
+        }
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.local.writes.size(), 1);
 
         // Nor if a clipboard tool rewrites it
         f.local.copy("two");
