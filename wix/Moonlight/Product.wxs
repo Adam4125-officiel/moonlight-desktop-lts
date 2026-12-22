@@ -84,6 +84,18 @@
                      KeyPath="yes" />
     </Component>
 
+    <!-- moonlight-lts: the folder we are installed in, as REG_SZ with a trailing backslash, in the 64-bit view. The
+         bundle reads it so an update keeps a custom folder, and the updater only self-installs if the running exe is
+         inside it. An upgrade rewrites it, an uninstall removes it. Frozen after the first public build. -->
+    <Component Id="MoonlightInstallFolderRecord" Directory="INSTALLFOLDER" Bitness="always64">
+      <RegistryValue Root="HKLM"
+                     Key="Software\Moonlight Desktop LTS"
+                     Name="InstallFolder"
+                     Type="string"
+                     Value="[INSTALLFOLDER]"
+                     KeyPath="yes" />
+    </Component>
+
     <DirectoryRef Id="INSTALLFOLDER">
       <Component Id="Moonlight">
         <File Id="MoonlightExe"
@@ -107,6 +119,7 @@
       <ComponentRef Id="MoonlightShortcuts" />
       <ComponentRef Id="MoonlightDesktopShortcutState" />
       <ComponentRef Id="MoonlightDesktopShortcut" />
+      <ComponentRef Id="MoonlightInstallFolderRecord" /> <!-- moonlight-lts -->
       <ComponentGroupRef Id="MoonlightDependencies" />
     </Feature>
 
