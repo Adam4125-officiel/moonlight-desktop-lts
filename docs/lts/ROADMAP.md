@@ -37,7 +37,7 @@ update from inside rc.1.
 
 | Branch | What |
 |---|---|
-| `feat/stream-menu` (PR #19, reviewed, fixes in CI) | One menu for every in-stream function: Ctrl+Alt+Shift+O, or Select+L1+R1+Y on a controller. Monitor switching shows the system's screen names if the host has the API below, else numbers |
+| `feat/stream-menu` (PR #19, reviewed and fixed, CI green; merge once rc.2 is tested) | One menu for every in-stream function: Ctrl+Alt+Shift+O, or Select+L1+R1+Y on a controller. Monitor switching shows the system's screen names if the host has the API below, else numbers |
 | `feat/metered-bitrate` (PR #18, reviewed, included in PR #19) | Lower bitrate, a quarter by default: never, on metered connections, or always (slow network) |
 | `feat/display-list` (apollo-lts PR #27, reviewed) | Host API to list monitors by name and switch to one. See the order below |
 
