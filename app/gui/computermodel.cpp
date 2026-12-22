@@ -1,5 +1,5 @@
 #include "computermodel.h"
-#include "lts/pairing/otpauth.h" // moonlight-lts
+#include "lts/pairing/otpauth.h" // moonlight-lts: one-time-PIN pairing
 
 #include <QRunnable>
 #include <QThreadPool>
@@ -235,7 +235,7 @@ void ComputerModel::pairComputer(int computerIndex, QString pin)
     m_ComputerManager->pairHost(m_Computers[computerIndex], pin);
 }
 
-// moonlight-lts
+// moonlight-lts: one-time-PIN pairing
 QString ComputerModel::pairComputerWithOtp(QString uuid, QString pin, QString passphrase)
 {
     if (!OtpAuth::isValidPin(pin)) {

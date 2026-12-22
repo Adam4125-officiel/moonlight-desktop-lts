@@ -339,7 +339,7 @@ CenteredGridView {
         }
     }
 
-    // moonlight-lts
+    // moonlight-lts: one-time-PIN pairing
     OtpPairDialog {
         id: otpPairDialog
         computerModel: pcGrid.computerModel

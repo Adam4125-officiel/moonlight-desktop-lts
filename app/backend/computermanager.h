@@ -217,7 +217,7 @@ class ComputerManager : public QObject
 
     friend class PendingAddTask;
     friend class PendingPairingTask;
-    friend class PendingOtpPairingTask; // moonlight-lts
+    friend class PendingOtpPairingTask; // moonlight-lts: one-time-PIN pairing
     friend class PendingQuitTask;
     friend class DelayedFlushThread;
 

@@ -2,10 +2,10 @@
 
 #include <Limelight.h>
 
-#include "lts/pairing/otpauth.h" // moonlight-lts
+#include "lts/pairing/otpauth.h" // moonlight-lts: one-time-PIN pairing
 
 #include <QDebug>
-#include <QRandomGenerator>
+#include <QRandomGenerator> // moonlight-lts: one-time-PIN pairing
 #include <QScopedPointer>
 #include <QUrl>
 
@@ -39,7 +39,7 @@ NvPairingManager::~NvPairingManager()
 {
 }
 
-// moonlight-lts
+// moonlight-lts: one-time-PIN pairing
 bool NvPairingManager::isApolloHost()
 {
     // Apollo always sends this element, with the value 0 over HTTP. Other hosts don't have it.
