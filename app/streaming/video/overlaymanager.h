@@ -11,7 +11,7 @@ namespace Overlay {
 enum OverlayType {
     OverlayDebug,
     OverlayStatusUpdate,
-    OverlayServerCommands, // moonlight-lts: top right
+    OverlayServerCommands, // moonlight-lts: top right, for the whole stream menu
     OverlayMax
 };
 
@@ -35,6 +35,7 @@ public:
     int getOverlayMaxTextLength();
     void setOverlayTextUpdated(OverlayType type);
     void setOverlayState(OverlayType type, bool enabled);
+    void setOverlayFontSize(OverlayType type, int fontSize); // moonlight-lts: only for OverlayServerCommands
     SDL_Color getOverlayColor(OverlayType type);
     int getOverlayFontSize(OverlayType type);
     SDL_Surface* getUpdatedOverlaySurface(OverlayType type);

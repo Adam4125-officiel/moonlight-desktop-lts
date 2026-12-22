@@ -72,6 +72,9 @@ ApolloHost ApolloHost::fromServerInfo(const QString& serverInfo, bool overHttps)
         else if (reader.name() == QLatin1String("VirtualDisplayDriverReady")) {
             host.virtualDisplayDriverReady = parseBool(reader.readElementText(QXmlStreamReader::SkipChildElements));
         }
+        else if (reader.name() == QLatin1String("DisplaySwitchCapable")) {
+            host.displaySwitchCapable = parseBool(reader.readElementText(QXmlStreamReader::SkipChildElements));
+        }
         else if (reader.name() == QLatin1String("ServerCommand") && host.serverCommands.size() < MAX_SERVER_COMMANDS) {
             // Never leave one out, not even an empty one: that would shift the index of the commands after it
             host.serverCommands.append(cleanServerCommandName(reader.readElementText(QXmlStreamReader::SkipChildElements)));

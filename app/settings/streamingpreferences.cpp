@@ -17,6 +17,8 @@
 #define SER_FPS "fps"
 #define SER_BITRATE "bitrate"
 #define SER_UNLOCK_BITRATE "unlockbitrate"
+#define SER_LOWBITRATEMODE "ltslowbitratemode" // moonlight-lts:
+#define SER_LOWBITRATE "ltslowbitrate" // moonlight-lts:
 #define SER_AUTOADJUSTBITRATE "autoadjustbitrate"
 #define SER_FULLSCREEN "fullscreen"
 #define SER_VSYNC "vsync"
@@ -47,6 +49,7 @@
 #define SER_SWAPMOUSEBUTTONS "swapmousebuttons"
 #define SER_MUTEONFOCUSLOSS "muteonfocusloss"
 #define SER_BACKGROUNDGAMEPAD "backgroundgamepad"
+#define SER_MOVEMOUSETONEWMONITOR "movemousetonewmonitor" // moonlight-lts
 #define SER_REVERSESCROLL "reversescroll"
 #define SER_SWAPFACEBUTTONS "swapfacebuttons"
 #define SER_CAPTURESYSKEYS "capturesyskeys"
@@ -132,6 +135,9 @@ void StreamingPreferences::reload()
     enableYUV444 = settings.value(SER_YUV444, false).toBool();
     bitrateKbps = settings.value(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
     unlockBitrate = settings.value(SER_UNLOCK_BITRATE, false).toBool();
+    // moonlight-lts: lower bitrate
+    lowBitrateMode = static_cast<LowBitrateMode>(settings.value(SER_LOWBITRATEMODE, LBM_NEVER).toInt());
+    lowBitrateKbps = settings.value(SER_LOWBITRATE, 0).toInt();
     autoAdjustBitrate = settings.value(SER_AUTOADJUSTBITRATE, true).toBool();
     enableVsync = settings.value(SER_VSYNC, true).toBool();
     gameOptimizations = settings.value(SER_GAMEOPTS, true).toBool();
@@ -152,6 +158,7 @@ void StreamingPreferences::reload()
     swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();
     muteOnFocusLoss = settings.value(SER_MUTEONFOCUSLOSS, false).toBool();
     backgroundGamepad = settings.value(SER_BACKGROUNDGAMEPAD, false).toBool();
+    moveMouseToNewMonitor = settings.value(SER_MOVEMOUSETONEWMONITOR, true).toBool(); // moonlight-lts
     reverseScrollDirection = settings.value(SER_REVERSESCROLL, false).toBool();
     swapFaceButtons = settings.value(SER_SWAPFACEBUTTONS, false).toBool();
     keepAwake = settings.value(SER_KEEPAWAKE, true).toBool();
@@ -337,6 +344,8 @@ void StreamingPreferences::save()
     settings.setValue(SER_FPS, fps);
     settings.setValue(SER_BITRATE, bitrateKbps);
     settings.setValue(SER_UNLOCK_BITRATE, unlockBitrate);
+    settings.setValue(SER_LOWBITRATEMODE, static_cast<int>(lowBitrateMode)); // moonlight-lts:
+    settings.setValue(SER_LOWBITRATE, lowBitrateKbps); // moonlight-lts:
     settings.setValue(SER_AUTOADJUSTBITRATE, autoAdjustBitrate);
     settings.setValue(SER_VSYNC, enableVsync);
     settings.setValue(SER_GAMEOPTS, gameOptimizations);
@@ -367,6 +376,7 @@ void StreamingPreferences::save()
     settings.setValue(SER_SWAPMOUSEBUTTONS, swapMouseButtons);
     settings.setValue(SER_MUTEONFOCUSLOSS, muteOnFocusLoss);
     settings.setValue(SER_BACKGROUNDGAMEPAD, backgroundGamepad);
+    settings.setValue(SER_MOVEMOUSETONEWMONITOR, moveMouseToNewMonitor); // moonlight-lts
     settings.setValue(SER_REVERSESCROLL, reverseScrollDirection);
     settings.setValue(SER_SWAPFACEBUTTONS, swapFaceButtons);
     settings.setValue(SER_CAPTURESYSKEYS, captureSysKeysMode);
@@ -375,6 +385,12 @@ void StreamingPreferences::save()
     settings.setValue(SER_APOLLO_VIRTUALDISPLAY, apolloVirtualDisplay);
     settings.setValue(SER_APOLLO_SCALEFACTOR, apolloScaleFactor);
     settings.setValue(SER_APOLLO_CLIPBOARDSYNC, apolloClipboardSync);
+}
+
+// moonlight-lts:
+int StreamingPreferences::getLowBitrate(int normalKbps, int lowKbps)
+{
+    return LtsMetered::lowBitrate(normalKbps, lowKbps);
 }
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)

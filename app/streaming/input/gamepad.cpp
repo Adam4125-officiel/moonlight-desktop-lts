@@ -132,8 +132,10 @@ void SdlInputHandler::sendGamepadState(GamepadState* state)
     short lsY = 0;
     short rsX = 0;
     short rsY = 0;
+    GamepadState seenByHost; // moonlight-lts
 
     if (m_MultiController) {
+        state = gamepadSeenByHost(state, seenByHost); // moonlight-lts
         if (state->mouseEmulationTimer == 0) {
             buttons = getGamepadButtons(state);
             lt = state->lt;
@@ -152,6 +154,7 @@ void SdlInputHandler::sendGamepadState(GamepadState* state)
                 continue;
             }
 
+            other = gamepadSeenByHost(other, seenByHost); // moonlight-lts
             if (other->index == state->index) {
                 buttons |= getGamepadButtons(other);
                 lt = qMax(lt, other->lt);
@@ -239,6 +242,10 @@ void SdlInputHandler::handleMouseEmulationTick(int slot)
 
     int rawX;
     int rawY;
+
+    // moonlight-lts
+    GamepadState seenByHost;
+    gamepad = gamepadSeenByHost(gamepad, seenByHost);
 
     // Determine which analog stick is currently receiving the strongest input
     if (abs(gamepad->lsX) + abs(gamepad->lsY) > abs(gamepad->rsX) + abs(gamepad->rsY)) {
@@ -349,6 +356,11 @@ void SdlInputHandler::handleControllerAxisEvent(SDL_ControllerAxisEvent* event)
         SDL_PeepEvents(&nextEvent, 1, SDL_GETEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
     }
 
+    // moonlight-lts
+    if (handleMenuSticks(state)) {
+        return;
+    }
+
     // Only send the gamepad state to the host if it's not in mouse emulation mode
     if (state->mouseEmulationTimer == 0 && dirty) {
         sendGamepadState(state);
@@ -386,7 +398,11 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
         }
     }
 
-    if (event->state == SDL_PRESSED) {
+    // moonlight-lts: the menu takes all buttons while it is open, but the combos below still work
+    if (handleMenuButton(state, k_ButtonMap[event->button], event->state == SDL_PRESSED)) {
+        // The host must not see it
+    }
+    else if (event->state == SDL_PRESSED) {
         state->buttons |= k_ButtonMap[event->button];
 
         if (event->button == SDL_CONTROLLER_BUTTON_START) {
@@ -480,6 +496,11 @@ void SdlInputHandler::handleControllerButtonEvent(SDL_ControllerButtonEvent* eve
         return;
     }
 
+    // moonlight-lts: handle Select+L1+R1+Y as a gamepad menu combo
+    if (checkMenuCombo(state, event->state == SDL_PRESSED)) {
+        return;
+    }
+
     // Only send the gamepad state to the host if it's not in mouse emulation mode
     if (state->mouseEmulationTimer == 0) {
         sendGamepadState(state);
@@ -492,6 +513,11 @@ void SdlInputHandler::handleControllerSensorEvent(SDL_ControllerSensorEvent* eve
 {
     GamepadState* state = findStateForGamepad(event->which);
     if (state == NULL) {
+        return;
+    }
+
+    // moonlight-lts
+    if (m_StreamMenu.isOpen()) {
         return;
     }
 
@@ -542,6 +568,14 @@ void SdlInputHandler::handleControllerTouchpadEvent(SDL_ControllerTouchpadEvent*
         eventType = LI_TOUCH_EVENT_MOVE;
         break;
     default:
+        return;
+    }
+
+    // moonlight-lts
+    if (m_TouchGates[state - m_GamepadState].handleFinger(event->touchpad, event->finger,
+                                                          eventType == LI_TOUCH_EVENT_DOWN ? TouchGate::Event::Down :
+                                                          eventType == LI_TOUCH_EVENT_UP ? TouchGate::Event::Up :
+                                                                                           TouchGate::Event::Move)) {
         return;
     }
 
@@ -871,6 +905,8 @@ void SdlInputHandler::handleControllerDeviceEvent(SDL_ControllerDeviceEvent* eve
 
             // Clear all remaining state from this slot
             SDL_memset(state, 0, sizeof(*state));
+
+            menuGamepadRemoved(state - m_GamepadState); // moonlight-lts
         }
     }
 }

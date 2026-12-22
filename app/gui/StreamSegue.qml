@@ -166,6 +166,12 @@ Item {
                 return;
             }
 
+            // moonlight-lts: say that the bitrate was lowered, without delaying the start
+            if (session.ltsBitrateNotice) {
+                hintText.horizontalAlignment = Text.AlignHCenter
+                hintText.text = session.ltsBitrateNotice + "\n" + hintText.text
+            }
+
             // This spinner is shown only after session.initialize() has completed
             // to prevent active animations from running during decoder probing,
             // which causes re-entrant event loop livelocks with libdecor-gtk.

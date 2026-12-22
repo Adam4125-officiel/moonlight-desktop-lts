@@ -13,6 +13,7 @@
 #include "audio/renderers/renderer.h"
 #include "video/overlaymanager.h"
 #include "lts/clipboard/clipboardsync.h" // moonlight-lts
+#include "lts/streammenu/appafterstream.h" // moonlight-lts:
 
 class SupportedVideoFormatList : public QList<int>
 {
@@ -108,6 +109,7 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void interrupt();
     Q_PROPERTY(QStringList launchWarnings MEMBER m_LaunchWarnings NOTIFY launchWarningsChanged);
+    Q_PROPERTY(QString ltsBitrateNotice MEMBER m_LtsBitrateNotice CONSTANT); // moonlight-lts:
 
     static
     void getDecoderInfo(SDL_Window* window,
@@ -127,6 +129,16 @@ public:
     void flushWindowEvents();
 
     void setShouldExit(bool quitHostApp = false);
+
+    // moonlight-lts: for the stream menu
+    ClipboardSync* clipboardSync() { return m_ClipboardSync.get(); }
+    void quitAppAfterStream() { m_AppAfterStream = AppAfterStream::Quit; }
+    // Closes Moonlight, but the app on the host keeps running whatever the settings say
+    void exitAfterStream()
+    {
+        m_AppAfterStream = AppAfterStream::Keep;
+        setShouldExit();
+    }
 
 signals:
     void stageStarting(QString stage);
@@ -265,8 +277,11 @@ private:
     int m_MouseEmulationRefCount;
     int m_FlushingWindowEventsRef;
     QStringList m_LaunchWarnings;
+    bool m_LtsNetworkMetered = false; // moonlight-lts:
+    QString m_LtsBitrateNotice; // moonlight-lts:
     bool m_ShouldExit;
     std::unique_ptr<ClipboardSync> m_ClipboardSync; // moonlight-lts: null unless turned on and allowed
+    AppAfterStream m_AppAfterStream = AppAfterStream::FollowSetting; // moonlight-lts: set by the stream menu
 
     bool m_AsyncConnectionSuccess;
     int m_PortTestResults;

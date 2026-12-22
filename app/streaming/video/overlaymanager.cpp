@@ -114,6 +114,19 @@ void OverlayManager::setOverlayState(OverlayType type, bool enabled)
     }
 }
 
+// moonlight-lts: the font isn't locked, but only the main thread uses the one of this overlay
+void OverlayManager::setOverlayFontSize(OverlayType type, int fontSize)
+{
+    SDL_assert(type == OverlayType::OverlayServerCommands);
+    if (m_Overlays[type].fontSize != fontSize) {
+        m_Overlays[type].fontSize = fontSize;
+        if (m_Overlays[type].font != nullptr) {
+            TTF_CloseFont(m_Overlays[type].font);
+            m_Overlays[type].font = nullptr;
+        }
+    }
+}
+
 SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 {
     return m_Overlays[type].color;
@@ -165,6 +178,8 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
                                       m_Overlays[type].color,
                                       {0, 0, 0, 255},
                                       4,
+                                      // moonlight-lts: the menu's larger font at 1440p and 4K needs more room
+                                      type == OverlayType::OverlayServerCommands && m_Overlays[type].fontSize > 28 ? 2048 :
                                       1024)
             : nullptr);
 
@@ -209,6 +224,21 @@ SDL_Surface* OverlayManager::RenderTextOutlinedWrapped(TTF_Font* font, const cha
         SDL_FreeSurface(outlineSurface);
         SDL_FreeSurface(textSurface);
         return nullptr;
+    }
+
+    // moonlight-lts: a bar behind the selected line of the menu, as wide as the longest line
+    const QStringList lines = QString(text).split('\n');
+    for (int i = 0; i < lines.size(); i++) {
+        if (lines[i].startsWith("> ")) {
+            int width = 0;
+            for (const QString& line : lines) {
+                int lineWidth = 0;
+                TTF_SizeUTF8(font, line.toUtf8(), &lineWidth, nullptr);
+                width = SDL_max(width, lineWidth);
+            }
+            SDL_Rect bar = { 0, outlineWidth + i * TTF_FontLineSkip(font), width + 2 * outlineWidth, TTF_FontLineSkip(font) };
+            SDL_FillRect(outlineSurface, &bar, SDL_MapRGBA(outlineSurface->format, 0x20, 0x50, 0xA0, 0xFF));
+        }
     }
 
     // Merge the texts

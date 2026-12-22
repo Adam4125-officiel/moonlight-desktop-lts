@@ -216,8 +216,16 @@ SOURCES += lts/apollo/apollohost.cpp lts/apollo/apollolaunch.cpp
 HEADERS += lts/apollo/apollohost.h lts/apollo/apollolaunch.h
 
 # moonlight-lts: server commands
-SOURCES += lts/servercommands/servercommandmenu.cpp lts/servercommands/servercommands.cpp
-HEADERS += lts/servercommands/servercommandmenu.h lts/servercommands/servercommands.h
+SOURCES += lts/servercommands/servercommands.cpp
+HEADERS += lts/servercommands/servercommands.h
+
+# moonlight-lts: stream menu
+SOURCES += lts/streammenu/cursormove.cpp lts/streammenu/hostkeys.cpp lts/streammenu/hostmonitors.cpp \
+    lts/streammenu/inputgate.cpp lts/streammenu/menulabel.cpp lts/streammenu/monitorlist.cpp \
+    lts/streammenu/streammenu.cpp lts/streammenu/streammenuinput.cpp lts/streammenu/streammenumodel.cpp
+HEADERS += lts/streammenu/appafterstream.h lts/streammenu/cursormove.h lts/streammenu/hostkeys.h \
+    lts/streammenu/hostmonitors.h lts/streammenu/inputgate.h lts/streammenu/menulabel.h lts/streammenu/monitorlist.h \
+    lts/streammenu/streammenu.h lts/streammenu/streammenumodel.h
 
 # moonlight-lts: clipboard sync
 SOURCES += lts/clipboard/clipboardstart.cpp lts/clipboard/clipboardsync.cpp lts/clipboard/httpclipboardtransport.cpp
@@ -282,6 +290,9 @@ HEADERS += \
     lts/updater/updatesignature.h \
     lts/updater/updateversion.h
 RESOURCES += gui/ltsupdater.qrc
+# moonlight-lts: lower bitrate on metered or slow networks
+SOURCES += lts/metered/meterednetwork.cpp
+HEADERS += lts/metered/meteredbitrate.h lts/metered/meterednetwork.h
 win32 {
     SOURCES += lts/updater/updatelauncher_win.cpp
     LIBS += advapi32.lib shell32.lib

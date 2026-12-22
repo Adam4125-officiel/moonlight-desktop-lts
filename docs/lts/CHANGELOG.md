@@ -2,6 +2,21 @@
 
 User-visible changes, newest first.
 
+## 1.0.0-rc.3
+
+- **Stream menu:** press Ctrl+Alt+Shift+O while streaming, or Select+L1+R1+Y on a controller. It has every function in one
+  place, so you don't have to remember shortcuts. The existing shortcuts still work. While the menu is open, the host gets
+  no keys and no controller input.
+- **Leaving from the menu:** "Disconnect and close Moonlight" keeps the game running. Quitting the game is a separate entry
+  that asks first. If your settings quit the game after streaming, the menu says "Disconnect and quit game".
+  Ctrl+Alt+Shift+E still quits the game and Moonlight, as in official Moonlight.
+- **Switch monitors:** choose the host's monitor in the menu. You see the monitors' names if the host has a newer version of
+  Apollo LTS that supports it. Other Sunshine and Apollo hosts show Monitor 1 to 4.
+- **The mouse follows** to the new monitor when you switch. You can turn this off in the settings: "Move the mouse to the new
+  screen when switching monitors".
+- **Lower bitrate (off by default):** use less data on metered connections, or always on a slow network. It is a quarter of
+  your video bitrate unless you choose another value. In the settings, below the video bitrate.
+
 ## 1.0.0-rc.2
 
 - **Virtual display (Apollo hosts):** the host creates a display that fits your stream. Settings > Apollo Host Settings. Used

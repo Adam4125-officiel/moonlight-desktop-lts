@@ -1,4 +1,5 @@
 #include "session.h"
+#include "lts/metered/meterednetwork.h" // moonlight-lts:
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -217,6 +218,12 @@ void Session::clConnectionStatusUpdate(int connectionStatus)
 
 void Session::clSetHdrMode(bool enabled)
 {
+    // moonlight-lts
+    SDL_Event hdrModeEvent = {};
+    hdrModeEvent.type = SDL_USEREVENT;
+    hdrModeEvent.user.code = SDL_CODE_HOST_HDR_MODE;
+    SDL_PushEvent(&hdrModeEvent);
+
     // If we're in the process of recreating our decoder when we get
     // this callback, we'll drop it. The main thread will make the
     // callback when it finishes creating the new decoder.
@@ -712,6 +719,15 @@ bool Session::initialize(QQuickWindow* qtWindow)
 
     m_StreamConfig.fps = m_Preferences->fps;
     m_StreamConfig.bitrate = m_Preferences->bitrateKbps;
+
+    // moonlight-lts: look at the network now, on the GUI thread; startConnectionAsync() applies the result
+    if (m_Preferences->lowBitrateMode == StreamingPreferences::LBM_ON_METERED && !m_Preferences->bitrateFromCommandLine) {
+        m_LtsNetworkMetered = LtsMetered::isNetworkMetered();
+        if (LtsMetered::shouldTellUser(m_Preferences->bitrateKbps, m_Preferences->lowBitrateKbps,
+                                       m_Preferences->lowBitrateMode, m_LtsNetworkMetered, false)) {
+            m_LtsBitrateNotice = tr("Metered connection: using your lower video bitrate.");
+        }
+    }
 
 #ifndef STEAM_LINK
     // Opt-in to all encryption features if we detect that the platform
@@ -1324,7 +1340,7 @@ private:
         // Only quit the running app if our session terminated gracefully
         bool shouldQuit =
                 !m_Session->m_UnexpectedTermination &&
-                m_Session->m_Preferences->quitAppAfter;
+                quitsApp(m_Session->m_AppAfterStream, m_Session->m_Preferences->quitAppAfter); // moonlight-lts:
 
         // The video decoder must already be destroyed, since it could
         // try to interact with APIs that can only be called between
@@ -1813,6 +1829,15 @@ bool Session::startConnectionAsync()
                                                                          false);
     }
 
+    // moonlight-lts: "Lower bitrate", after the adjustments above so it starts from the real normal bitrate
+    int ltsBitrate = LtsMetered::chooseBitrate(m_StreamConfig.bitrate, m_Preferences->lowBitrateKbps,
+                                               m_Preferences->lowBitrateMode, m_LtsNetworkMetered,
+                                               m_Preferences->bitrateFromCommandLine);
+    if (ltsBitrate != m_StreamConfig.bitrate) {
+        qInfo() << "Lowered video bitrate:" << ltsBitrate << "kbps";
+        m_StreamConfig.bitrate = ltsBitrate;
+    }
+
     int err = LiStartConnection(&hostInfo, &m_StreamConfig, &k_ConnCallbacks,
                                 &m_VideoCallbacks, &m_AudioCallbacks,
                                 NULL, 0, NULL, 0);
@@ -2200,12 +2225,19 @@ void Session::exec()
                 break;
             // moonlight-lts
             case SDL_CODE_SERVER_COMMANDS:
-                m_InputHandler->serverCommands().handleUserEvent(&event.user);
+            case SDL_CODE_STREAM_MENU:
+            case SDL_CODE_HOST_MONITORS:
+                m_InputHandler->streamMenu().handleUserEvent(&event.user);
+                break;
+            // moonlight-lts
+            case SDL_CODE_HOST_HDR_MODE:
+                m_InputHandler->handleHostHdrMode();
                 break;
             // moonlight-lts
             case SDL_CODE_CLIPBOARD:
                 if (m_ClipboardSync) {
                     m_ClipboardSync->processReplies();
+                    m_InputHandler->streamMenu().showClipboardResult(m_ClipboardSync->takeManualResult());
                 }
                 break;
             case SDL_CODE_MOUSE_EMULATION_TICK:
@@ -2334,6 +2366,9 @@ void Session::exec()
                         updateOptimalWindowDisplayMode();
                     }
 
+                    // moonlight-lts: the menu's font size depends on the window's
+                    m_InputHandler->streamMenu().redraw();
+
                     break;
                 }
             }
@@ -2417,7 +2452,7 @@ void Session::exec()
 
             // moonlight-lts: the new renderer doesn't have this overlay yet, and it must not stay
             // invisible while its keys work
-            m_OverlayManager.setOverlayTextUpdated(Overlay::OverlayServerCommands);
+            m_InputHandler->streamMenu().redraw();
 
             // Request an IDR frame to complete the reset
             LiRequestIdrFrame();

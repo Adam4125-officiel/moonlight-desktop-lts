@@ -4,7 +4,9 @@
 #include "backend/computermanager.h"
 
 #include "SDL_compat.h"
-#include "lts/servercommands/servercommands.h" // moonlight-lts
+#include "lts/streammenu/cursormove.h" // moonlight-lts
+#include "lts/streammenu/inputgate.h" // moonlight-lts
+#include "lts/streammenu/streammenu.h" // moonlight-lts
 
 #include <QSet>
 #include <QStringList>
@@ -167,7 +169,8 @@ public:
     QString getUnmappedGamepads();
 
     // moonlight-lts
-    ServerCommands& serverCommands() { return m_ServerCommands; }
+    StreamMenu& streamMenu() { return m_StreamMenu; }
+    void handleHostHdrMode();
 
 private:
     enum KeyCombo {
@@ -183,6 +186,7 @@ private:
         KeyComboQuitAndExit,
         KeyComboToggleKeyboardGrab,
         KeyComboServerCommands, // moonlight-lts
+        KeyComboStreamMenu, // moonlight-lts
         KeyComboMax
     };
 
@@ -204,6 +208,23 @@ private:
     void releasePendingMouseCapture();
 
     void performSpecialKeyCombo(KeyCombo combo);
+
+    // moonlight-lts: the stream menu, in lts/streammenu/streammenuinput.cpp
+    StreamMenuConfig streamMenuConfig(bool usesController);
+    void toggleStreamMenu(bool usesController, StreamMenuModel::Page page);
+    void closeStreamMenu();
+    void closeInputGates();
+    void handleStreamMenuInput(StreamMenuModel::Input input, int digit);
+    // These return true if the host must not see the input
+    bool handleMenuKey(const SDL_KeyboardEvent* event);
+    bool handleMenuButton(GamepadState* state, int button, bool pressed);
+    bool handleMenuSticks(GamepadState* state);
+    bool checkMenuCombo(GamepadState* state, bool pressed);
+    // Returns the state itself if nothing is kept from the host
+    GamepadState* gamepadSeenByHost(GamepadState* state, GamepadState& copy);
+    void menuGamepadRemoved(int slot);
+    bool hostSwitchesMonitors();
+    void monitorSwitchRequested();
 
     static
     Uint32 longPressTimerCallback(Uint32 interval, void* param);
@@ -267,7 +288,13 @@ private:
     char m_DragButton;
     int m_NumFingersDown;
 
-    ServerCommands m_ServerCommands; // moonlight-lts
+    // moonlight-lts
+    StreamMenu m_StreamMenu;
+    KeyGate m_KeyGate;
+    PadGate m_PadGates[MAX_GAMEPADS];
+    TouchGate m_TouchGates[MAX_GAMEPADS];
+    CursorMove m_CursorMove;
+    bool m_MoveMouseToNewMonitor;
 
     static const int k_ButtonMap[];
 };
