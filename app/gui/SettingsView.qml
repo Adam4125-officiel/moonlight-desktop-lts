@@ -1016,7 +1016,7 @@ Flickable {
 
                 Label {
                     width: parent.width
-                    text: qsTr("These settings only apply to hosts running Apollo on Windows, when an app is started. Quit a running app for changes to take effect.")
+                    text: qsTr("These settings only apply to hosts running Apollo on Windows. The virtual display and scale factor are used when an app is started: quit a running app for changes to take effect.")
                     font.pointSize: 9
                     wrapMode: Text.Wrap
                 }
@@ -1083,6 +1083,23 @@ Flickable {
                     ToolTip.timeout: 5000
                     ToolTip.visible: hovered
                     ToolTip.text: qsTr("The host's display resolution is your stream's resolution multiplied by this factor. The stream's resolution doesn't change. Best used with a virtual display, because a physical display may not support the resulting resolution.")
+                }
+
+                CheckBox {
+                    id: apolloClipboardSyncCheck
+                    width: parent.width
+                    text: qsTr("Sync clipboard text with the host")
+                    font.pointSize: 12
+                    visible: Qt.platform.os === "windows"
+                    checked: StreamingPreferences.apolloClipboardSync
+                    onCheckedChanged: {
+                        StreamingPreferences.apolloClipboardSync = checked
+                    }
+
+                    ToolTip.delay: 1000
+                    ToolTip.timeout: 10000
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Only works while streaming, and needs the clipboard permissions for this device on the host. Text you copied, including passwords, is sent to the host when you switch to the stream. Text copied on the host is fetched when you switch away from it.")
                 }
             }
         }

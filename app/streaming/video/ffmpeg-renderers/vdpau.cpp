@@ -444,6 +444,11 @@ void VDPAURenderer::notifyOverlayUpdated(Overlay::OverlayType type)
             overlayRect.x0 = 0;
             overlayRect.y0 = 0;
         }
+        else if (type == Overlay::OverlayServerCommands) { // moonlight-lts
+            // Top right
+            overlayRect.x0 = SDL_max(0, (int)m_DisplayWidth - newSurface->w);
+            overlayRect.y0 = 0;
+        }
 
         overlayRect.x1 = overlayRect.x0 + newSurface->w;
         overlayRect.y1 = overlayRect.y0 + newSurface->h;

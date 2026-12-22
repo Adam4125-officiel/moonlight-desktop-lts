@@ -28,12 +28,13 @@ RC numbers therefore stop at 98. The updater compares the real versions, never t
 - `coexistence`: installs official Moonlight, then ours, uninstalls ours, and compares everything that belongs to the
   official install (`scripts/lts/test-coexistence.ps1`). It also starts the app and requires a window, a finished update check
   and no QML errors. x64 only.
+- `upgrade`: updates the newest published release with a lower version to the installer of the same run
+  (`scripts/lts/test-upgrade.ps1`): custom folder and settings kept, going back refused. `select-upgrade-release.ps1`
+  chooses the release, and its signature is verified before it runs. Nothing is tested if the version is already
+  published or nothing is older; on tags it always tests, and `sign` needs it. x64 only.
 - On tags: `sign` (environment `release`, waits for the owner) and `publish`.
 
 `setup-deps.ps1` pins the SHA-256 of the prebuilt dependencies. A new `$Tag` needs new hashes.
 
 `scripts/lts/collect-release.ps1` copies the packages to `build/release` under their release names and writes
 `SHA256SUMS.txt`.
-
-`scripts/lts/test-upgrade.ps1` installs an older build into a custom folder and updates it. It isn't part of PR runs. From
-`v1.0.0-rc.2` on, run it before each release with the last published release as the old version.

@@ -184,6 +184,13 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
         updateKeyboardGrabState();
         break;
 
+    // moonlight-lts
+    case KeyComboServerCommands:
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Detected server commands combo");
+        m_ServerCommands.toggle();
+        break;
+
     default:
         Q_UNREACHABLE();
     }
@@ -199,6 +206,11 @@ void SdlInputHandler::handleKeyEvent(SDL_KeyboardEvent* event)
     if (event->repeat) {
         // Ignore repeat key down events
         SDL_assert(event->state == SDL_PRESSED);
+        return;
+    }
+
+    // moonlight-lts: the list of server commands takes some keys while it is open
+    if (m_ServerCommands.handleKeyEvent(event)) {
         return;
     }
 

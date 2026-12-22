@@ -159,6 +159,7 @@ public:
     // moonlight-lts: only used with Apollo hosts
     Q_PROPERTY(bool apolloVirtualDisplay MEMBER apolloVirtualDisplay NOTIFY apolloVirtualDisplayChanged)
     Q_PROPERTY(int apolloScaleFactor MEMBER apolloScaleFactor NOTIFY apolloScaleFactorChanged)
+    Q_PROPERTY(bool apolloClipboardSync MEMBER apolloClipboardSync NOTIFY apolloClipboardSyncChanged)
 
     Q_INVOKABLE bool retranslate();
 
@@ -204,6 +205,7 @@ public:
     RendererSelection rendererSelection;
     bool apolloVirtualDisplay; // moonlight-lts
     int apolloScaleFactor; // moonlight-lts
+    bool apolloClipboardSync; // moonlight-lts
 
 signals:
     void displayModeChanged();
@@ -244,6 +246,7 @@ signals:
     void rendererSelectionChanged();
     void apolloVirtualDisplayChanged(); // moonlight-lts
     void apolloScaleFactorChanged(); // moonlight-lts
+    void apolloClipboardSyncChanged(); // moonlight-lts
 
 private:
     explicit StreamingPreferences(QQmlEngine *qmlEngine);

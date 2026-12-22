@@ -628,6 +628,11 @@ public:
                     renderRect.x = 0;
                     renderRect.y = m_LastDrawableHeight - overlayTexture.height;
                 }
+                else if (i == Overlay::OverlayServerCommands) { // moonlight-lts
+                    // Top right
+                    renderRect.x = SDL_max(0, (int)m_LastDrawableWidth - (int)overlayTexture.width);
+                    renderRect.y = m_LastDrawableHeight - overlayTexture.height;
+                }
 
                 renderRect.w = overlayTexture.width;
                 renderRect.h = overlayTexture.height;

@@ -215,6 +215,18 @@ RESOURCES += lts/pairing/pairing.qrc
 SOURCES += lts/apollo/apollohost.cpp lts/apollo/apollolaunch.cpp
 HEADERS += lts/apollo/apollohost.h lts/apollo/apollolaunch.h
 
+# moonlight-lts: server commands
+SOURCES += lts/servercommands/servercommandmenu.cpp lts/servercommands/servercommands.cpp
+HEADERS += lts/servercommands/servercommandmenu.h lts/servercommands/servercommands.h
+
+# moonlight-lts: clipboard sync
+SOURCES += lts/clipboard/clipboardstart.cpp lts/clipboard/clipboardsync.cpp lts/clipboard/httpclipboardtransport.cpp
+HEADERS += lts/clipboard/clipboardstart.h lts/clipboard/clipboardsync.h lts/clipboard/httpclipboardtransport.h
+win32 {
+    SOURCES += lts/clipboard/winclipboard.cpp
+    HEADERS += lts/clipboard/clipboardprivacy.h lts/clipboard/winclipboard.h
+}
+
 HEADERS += \
     SDL_compat.h \
     backend/nvaddress.h \

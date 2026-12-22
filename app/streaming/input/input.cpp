@@ -32,7 +32,8 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_RightButtonReleaseTimer(0),
       m_DragTimer(0),
       m_DragButton(0),
-      m_NumFingersDown(0)
+      m_NumFingersDown(0),
+      m_ServerCommands(Session::get()->m_Computer, Session::get()->getOverlayManager()) // moonlight-lts
 {
     // System keys are always captured when running without a DE
     if (!WMUtils::isRunningDesktopEnvironment()) {
@@ -133,6 +134,13 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].keyCode = SDLK_k;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].scanCode = SDL_SCANCODE_K;
     m_SpecialKeyCombos[KeyComboToggleKeyboardGrab].enabled = WMUtils::isRunningDesktopEnvironment();
+
+    // moonlight-lts: while this is disabled, the host gets the keys as before. R is the same key on QWERTY, AZERTY
+    // and QWERTZ: with A, AZERTY users would hit the quit combo on hosts without this.
+    m_SpecialKeyCombos[KeyComboServerCommands].keyCombo = KeyComboServerCommands;
+    m_SpecialKeyCombos[KeyComboServerCommands].keyCode = SDLK_r;
+    m_SpecialKeyCombos[KeyComboServerCommands].scanCode = SDL_SCANCODE_R;
+    m_SpecialKeyCombos[KeyComboServerCommands].enabled = m_ServerCommands.isAvailable();
 
     m_OldIgnoreDevices = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     m_OldIgnoreDevicesExcept = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT);

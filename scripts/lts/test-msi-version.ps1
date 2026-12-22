@@ -57,6 +57,18 @@ try {
             $failures++
         }
     }
+
+    # The same from text, as select-upgrade-release.ps1 uses it
+    $result = & $script -Version '1.0.0-rc.2'
+    if ($LASTEXITCODE -ne 0 -or "$result" -cne '1.0.2') {
+        Write-Host "FAIL -Version 1.0.0-rc.2: expected 1.0.2, got exit $LASTEXITCODE '$result'"
+        $failures++
+    }
+    $result = & $script -Version 'v1.0.0'
+    if ($LASTEXITCODE -ne 1 -or $result) {
+        Write-Host "FAIL -Version v1.0.0: expected a rejection, got exit $LASTEXITCODE '$result'"
+        $failures++
+    }
 }
 finally {
     Remove-Item -LiteralPath $temp -Recurse -Force

@@ -216,6 +216,11 @@ void EGLRenderer::renderOverlay(Overlay::OverlayType type, int viewportWidth, in
             // Top left
             overlayRect.x = 0;
             overlayRect.y = viewportHeight - newSurface->h;
+        }
+        else if (type == Overlay::OverlayServerCommands) { // moonlight-lts
+            // Top right
+            overlayRect.x = SDL_max(0, viewportWidth - newSurface->w);
+            overlayRect.y = viewportHeight - newSurface->h;
         } else {
             SDL_assert(false);
         }
