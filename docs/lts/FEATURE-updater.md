@@ -1,10 +1,10 @@
 # Signed updater
 
-Status: core finished 2026-12-22 (tested on Linux), integration in progress.
+Status: implemented in PR #12, tested on Windows in CI with a stand-in installer. A full update on a real PC is still unproven.
 
 ## Behavior
 
-- One check per app start, over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
+- One check per app start, and one per week while the app stays open (never during a stream), over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
 - A newer version shows upstream's update button in the toolbar. Nothing is downloaded or installed until the user
   clicks it and confirms. Nothing pops up by itself, so a stream is never interrupted.
 - After confirmation: download with progress and cancel, verify, Windows asks for administrator rights, Moonlight closes,
@@ -61,6 +61,7 @@ Status: core finished 2026-12-22 (tested on Linux), integration in progress.
 - No Authenticode signature: Windows shows "unknown publisher" in the administrator prompt.
 - Networks that need a proxy can't update: Moonlight disables proxies.
 - The recovery key only works while a valid primary key is embedded.
+- Smart App Control may block the unsigned installer.
 - No automatic rollback. The installer refuses downgrades (exit code 1638), so going back means uninstalling first.
 
 ## Release assets (frozen at `v1.0.0-rc.1`)

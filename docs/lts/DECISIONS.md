@@ -16,3 +16,4 @@ Newest last. To change one, add an entry that supersedes it.
 | 10 | 2026-12-22 | Upstream's update check is compiled out on Windows rather than redirected. CI checks the exe. | A runtime switch could be undone by an upstream merge without anyone noticing. |
 | 11 | 2026-12-22 | Logs and crash dumps are named `MoonlightLTS-*`. | Both apps log to the temp folder, and each prunes `Moonlight-*.log`. |
 | 12 | 2026-12-22 | The in-stream server command list opens with Ctrl+Alt+Shift+R. | The first choice, A, is on the key of the quit combo for AZERTY users. |
+| 13 | 2026-12-22 | The app checks for updates at every start and weekly while it stays open. | Owner decision. |
