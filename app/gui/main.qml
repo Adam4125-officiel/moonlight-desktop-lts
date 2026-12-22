@@ -19,6 +19,8 @@ ApplicationWindow {
     property bool clearOnBack: false
 
     id: window
+    // moonlight-lts: tell us apart from official Moonlight in the taskbar and Alt+Tab
+    title: "Moonlight Desktop LTS"
     width: 1280
     height: 600
 
@@ -486,7 +488,8 @@ ApplicationWindow {
         standardButtons: Dialog.Ok | Dialog.Cancel
         text: qsTr("This version of Moonlight isn't optimized for your PC. Please download the '%1' version of Moonlight for the best streaming performance.").arg(SystemProperties.friendlyNativeArchName)
         onAccepted: {
-            Qt.openUrlExternally("https://github.com/moonlight-stream/moonlight-qt/releases");
+            // moonlight-lts: our releases, not official Moonlight's
+            Qt.openUrlExternally("https://github.com/Adam4125-officiel/moonlight-desktop-lts/releases");
         }
     }
 
