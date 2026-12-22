@@ -20,3 +20,4 @@ Newest last. To change one, add an entry that supersedes it.
 | 14 | 2026-12-22 | One in-stream menu for all functions, with one keyboard and one controller combination. Existing shortcuts stay. | Owner request: nobody wants to memorize shortcuts. |
 | 15 | 2026-12-22 | Ported from Artemis: lower bitrate, on metered connections or always (for slow networks, which Windows can't detect). Not ported: touch controls, on-screen gamepads, 3D modes. | Owner request; the others are for phones and tablets. |
 | 16 | 2026-12-22 | The menu lists monitors by the names Windows gives them, through a new apollo-lts API. Without it, it falls back to numbers and the host's existing Ctrl+Alt+Shift+F1..F13 shortcut. | Owner request; the fallback works with every current host. |
+| 17 | 2026-12-22 | When switching monitors, the mouse moves to the middle of the new screen. A client setting turns it off. | Owner request after real use: the cursor stayed on the old screen, out of sight. |
