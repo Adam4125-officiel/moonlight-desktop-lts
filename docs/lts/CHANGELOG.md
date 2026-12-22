@@ -4,4 +4,7 @@ User-visible changes, newest first.
 
 ## Unreleased
 
-Nothing yet. Base: moonlight-qt `14fddddf`.
+- **Own identity:** installs as "Moonlight Desktop LTS" next to official Moonlight, with its own folder, settings and
+  pairings.
+- **No official update offers:** upstream's update check is not compiled in.
+- **Own version line,** starting at `1.0.0-rc.1`. Base: moonlight-qt `14fddddf`.

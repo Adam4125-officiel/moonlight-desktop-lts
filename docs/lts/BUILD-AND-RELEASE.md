@@ -16,3 +16,14 @@ Builds run on GitHub Actions (Windows). `scripts/build-arch.bat` builds one arch
 | `1.0.1` | `1.0.199` |
 
 RC numbers therefore stop at 98. The updater compares the real versions, never the MSI number.
+
+`scripts/lts/msi-version.ps1` implements this for `app/app.pro`; any other format fails the build.
+
+## CI
+
+`.github/workflows/lts-windows.yml` runs on PRs, on `master` and on `v*` tags:
+
+- `build`: version mapping tests, x64 and ARM64 packages, installer, and a check that upstream's update URL isn't in the
+  exe. A tag must equal `v` + `version.txt`. Leave `CI_VERSION` unset: it changes file names and disables portable mode.
+- `coexistence`: installs official Moonlight, then ours, uninstalls ours, and compares everything that belongs to the
+  official install (`scripts/lts/test-coexistence.ps1`). x64 only.

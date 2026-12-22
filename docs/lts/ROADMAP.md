@@ -5,7 +5,7 @@ Keep this accurate enough for a cold restart.
 | Step | Goal | Status |
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
-| 2 | Own identity, green Windows build, installs next to official Moonlight | PR #1, waiting for CI |
+| 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1). App never launched by a human yet |
 | 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | core in progress on `feat/updater-core`; design and split in `FEATURE-updater.md` |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | |
@@ -25,7 +25,7 @@ confirmed it works.
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
 Check each one before tagging: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
-product and firewall rule names, version mapping, release asset names, signature message prefix, public keys.
+product and firewall rule names, version mapping, release asset names, signature message prefix, public keys, log file prefix `MoonlightLTS-`.
 
 ## Blocks `v1.0.0-rc.1`
 
