@@ -26,23 +26,24 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/updater` (PR #12) | Updater integration and release pipeline. CI green, independent review running | before rc.1, after review |
+| `feat/updater` (PR #12) | Updater integration and release pipeline. CI green, reviewed: no way found to install without a valid signature. Review fixes in progress | before rc.1, after review |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
 | `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
 | `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
-Not started: wiki, running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
+The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
 
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
 Check each one before tagging: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
-product and firewall rule names, version mapping, release asset names, signature message prefix, public keys, log file prefix `MoonlightLTS-`,
+product and firewall rule names, version mapping, release asset names, signature message prefix, `.sig` format (1 to 4 lines), public keys, repository and account name (the updater refuses
+GitHub's rename redirects), log file prefix `MoonlightLTS-`,
 install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Independent review of the whole updater and pipeline, fixes, merge. Add the weekly check (DECISIONS #13).
+- Updater review fixes and the weekly check (DECISIONS #13), then merge PR #12.
 - Both public keys in `updatepubkeys.h`, and a `## 1.0.0-rc.1` section in `CHANGELOG.md` (release notes are made from it).
 - The owner's signing setup (below).
 
@@ -50,5 +51,6 @@ While that waits: step 5, then step 4 on branches that stay out of `master` unti
 
 ## Needs the owner
 
-- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery), `release` environment. (First wiki page: done.)
+- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery); `release` environment, created with its reviewer and `v*` tag
+  policy **before** the secret is added; a ruleset against moving or deleting `v*` tags.
 - Real streaming tests on Windows.
