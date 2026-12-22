@@ -4,6 +4,7 @@
 #include "updatesignature.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 
 namespace {
@@ -11,15 +12,20 @@ namespace {
 // How long to watch the installer before we quit. Until then we keep its file locked, see UpdateLauncher.
 constexpr int k_StartCheckMs = 3000;
 
+// The timer only looks at the clock now and then. A timer for a whole week would not count the time asleep.
+constexpr int k_WeeklyTimerMs = 60 * 60 * 1000;
+constexpr qint64 k_DayMs = 24 * 60 * 60 * 1000;
+constexpr qint64 k_WeekMs = 7 * k_DayMs;
+
 }
 
 LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists, QObject* parent)
-    : LtsUpdater(installedVersion, std::move(sessionExists), new UpdateDownloader(), k_StartCheckMs, parent)
+    : LtsUpdater(installedVersion, std::move(sessionExists), new UpdateDownloader(), k_StartCheckMs, k_WeeklyTimerMs, parent)
 {
 }
 
 LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists,
-                       UpdateDownloader* downloader, int startCheckMs, QObject* parent)
+                       UpdateDownloader* downloader, int startCheckMs, int weeklyTimerMs, QObject* parent)
     : QObject(parent),
       m_InstalledVersion(UpdateVersion::parse(installedVersion)),
       m_SessionExists(std::move(sessionExists)),
@@ -38,6 +44,9 @@ LtsUpdater::LtsUpdater(const QString& installedVersion, std::function<bool()> se
     m_StartTimer.setSingleShot(true);
     m_StartTimer.setInterval(startCheckMs);
     connect(&m_StartTimer, &QTimer::timeout, this, &LtsUpdater::onStartChecked);
+
+    m_WeeklyTimer.setInterval(weeklyTimerMs);
+    connect(&m_WeeklyTimer, &QTimer::timeout, this, &LtsUpdater::onWeeklyTimer);
 }
 
 LtsUpdater::~LtsUpdater()
@@ -85,8 +94,11 @@ void LtsUpdater::setStreaming(bool streaming)
 
 void LtsUpdater::check()
 {
-    if (!m_InstalledVersion || m_Release || m_Request != Request::None) {
+    if (!m_InstalledVersion || !isIdle() || m_Request != Request::None) {
         return;
+    }
+    if (!m_WeeklyTimer.isActive()) {
+        m_WeeklyTimer.start();
     }
     if (m_Streaming) {
         m_CheckAfterStream = true;
@@ -98,17 +110,50 @@ void LtsUpdater::check()
         removeOldUpdateFolders();
     }
 
+    m_LastCheck = currentTime();
+    m_CheckInterval = k_WeekMs;
     m_Request = Request::ReleaseList;
     m_Downloader->downloadToMemory(updateReleasesUrl(), k_MaxReleasesJsonSize);
 }
 
+void LtsUpdater::onWeeklyTimer()
+{
+    const qint64 now = currentTime();
+    if (now < m_LastCheck) {
+        // The clock was set back
+        m_LastCheck = now;
+    }
+
+    // If something is in the way, the next tick tries again
+    if (now - m_LastCheck >= m_CheckInterval && isIdle() && !m_Streaming && !m_SessionExists()) {
+        check();
+    }
+}
+
+// Whether the user is not busy with an update. The dialog may be open.
+bool LtsUpdater::isIdle() const
+{
+    return m_Phase.isEmpty() || m_Phase == QStringLiteral("available");
+}
+
 void LtsUpdater::onReleaseList(const QByteArray& json)
 {
+    if (m_SessionExists()) {
+        // Nothing may show up now. Ask again when the stream is over.
+        m_CheckInterval = 0;
+        return;
+    }
+
     UpdateSelection selection = selectUpdate(json, *m_InstalledVersion);
     if (!selection.details.isEmpty()) {
         qInfo().noquote() << "Update check:" << selection.details;
     }
     if (!selection.release) {
+        return;
+    }
+    if (m_Release && !(m_Release->version < selection.release->version)) {
+        // The user knows about it already
+        qInfo().noquote() << "Update check: nothing newer than" << newVersion();
         return;
     }
 
@@ -121,7 +166,16 @@ void LtsUpdater::onReleaseList(const QByteArray& json)
 
 void LtsUpdater::install()
 {
-    if (!m_CanInstall || (m_Phase != QStringLiteral("available") && m_Phase != QStringLiteral("failed")) || isBlocked()) {
+    if (!m_CanInstall || (m_Phase != QStringLiteral("available") && m_Phase != QStringLiteral("failed"))) {
+        return;
+    }
+
+    // A weekly check may be running. The downloader does one thing at a time.
+    if (m_Request == Request::ReleaseList) {
+        m_Request = Request::None;
+        m_Downloader->cancel();
+    }
+    if (isBlocked()) {
         return;
     }
 
@@ -138,6 +192,11 @@ void LtsUpdater::cancel()
 {
     // Once the administrator prompt is open there is no way back from here
     if (m_Phase == QStringLiteral("starting") || m_Phase == QStringLiteral("started")) {
+        return;
+    }
+
+    // Closing the dialog has nothing to do with a weekly check, but a stream stops it too
+    if (m_Request == Request::ReleaseList && !m_Streaming) {
         return;
     }
 
@@ -197,6 +256,8 @@ void LtsUpdater::onFailed(const QString& error)
         return;
     }
     if (request == Request::ReleaseList) {
+        // Probably offline. Not every hour from now on, but a week is long.
+        m_CheckInterval = k_DayMs;
         qWarning().noquote() << "Update check failed:" << error;
         return;
     }
@@ -212,7 +273,7 @@ void LtsUpdater::checkAndStart()
     case UpdateLauncher::CheckResult::Valid:
         break;
     case UpdateLauncher::CheckResult::Unreadable:
-        qWarning().noquote() << "Update check failed:" << error;
+        qWarning().noquote() << "Update not readable:" << error;
         fail(tr("The downloaded update could not be opened. A security program may be blocking it. Nothing was installed."));
         return;
     case UpdateLauncher::CheckResult::Invalid:
@@ -289,6 +350,11 @@ void LtsUpdater::removeDownload()
         removeUpdateFolder(m_Folder);
         m_Folder.clear();
     }
+}
+
+qint64 LtsUpdater::currentTime() const
+{
+    return QDateTime::currentMSecsSinceEpoch();
 }
 
 #ifdef Q_OS_WIN32

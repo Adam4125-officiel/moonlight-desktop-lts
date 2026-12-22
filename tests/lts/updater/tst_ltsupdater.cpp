@@ -45,7 +45,7 @@ class TestUpdater : public LtsUpdater
 {
 public:
     explicit TestUpdater(const TestServer& server, const QString& installed = "1.0.0-rc.1")
-        : LtsUpdater(installed, [this] { return sessionExists; }, new TestServerDownloader(server), 50, nullptr),
+        : LtsUpdater(installed, [this] { return sessionExists; }, new TestServerDownloader(server), 50, 10, nullptr),
           started(this, &LtsUpdater::installerStarted)
     {
         QObject::connect(this, &LtsUpdater::phaseChanged, this, [this] {
@@ -66,6 +66,7 @@ public:
         return true;
     }
 
+    qint64 time = 1'800'000'000'000;
     bool sessionExists = false;
     bool canInstallHere = true;
     bool otherInstance = false;
@@ -109,7 +110,12 @@ protected:
     }
 
     bool isInstallerRunning() const override { return installerRuns; }
+    qint64 currentTime() const override { return time; }
 };
+
+constexpr qint64 k_Hour = 60 * 60 * 1000;
+constexpr qint64 k_Day = 24 * k_Hour;
+constexpr qint64 k_Week = 7 * k_Day;
 
 int folderCount()
 {
@@ -431,6 +437,182 @@ void TestLtsUpdater::streamPostponesCheck()
     QCOMPARE(server.requests.size(), 0);
     second.setStreaming(false);
     QTRY_COMPARE(second.phase(), "available");
+}
+
+// The updater looks at the clock every 10 ms here, and the tests set the clock
+void TestLtsUpdater::checksWeekly()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("[]");
+    TestUpdater updater(server);
+    updater.time += k_Week;
+    QTest::qWait(50);
+    QCOMPARE(server.requests.size(), 0);
+
+    updater.check();
+    for (int week = 1; week <= 3; week++) {
+        QTRY_COMPARE(server.requests.size(), week);
+        updater.time += k_Week - 1;
+        QTest::qWait(100);
+        QCOMPARE(server.requests.size(), week);
+        updater.time += 1;
+    }
+    QTRY_COMPARE(server.requests.size(), 4);
+    QVERIFY(updater.phases.isEmpty());
+
+    // The computer slept for months: one check, not one per week
+    updater.time += 20 * k_Week;
+    QTRY_COMPARE(server.requests.size(), 5);
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 5);
+
+    // Found while the app was open
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.2"));
+    updater.time += k_Week;
+    QTRY_COMPARE(updater.phase(), "available");
+    QCOMPARE(updater.newVersion(), "1.0.0-rc.2");
+}
+
+void TestLtsUpdater::showsEachVersionOnce()
+{
+    ReleaseServer server;
+    TestUpdater updater(server);
+    QSignalSpy available(&updater, &LtsUpdater::updateAvailable);
+    QSignalSpy phaseChanged(&updater, &LtsUpdater::phaseChanged);
+    updater.check();
+    QTRY_COMPARE(available.count(), 1);
+    QCOMPARE(phaseChanged.count(), 1);
+
+    // The same one, none, or a lower one because the newest was withdrawn
+    int requests = 1;
+    for (const QByteArray& list : { releaseList("v1.0.0-rc.2"), QByteArray("[]"), releaseList("v1.0.0-rc.1") }) {
+        server.handlers[k_ApiPath] = ok(list);
+        updater.time += k_Week;
+        requests++;
+        QTRY_COMPARE(server.requests.size(), requests);
+        QTest::qWait(100);
+        QCOMPARE(available.count(), 1);
+        QCOMPARE(phaseChanged.count(), 1);
+        QCOMPARE(updater.newVersion(), "1.0.0-rc.2");
+    }
+
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0"));
+    updater.time += k_Week;
+    QTRY_COMPARE(available.count(), 2);
+    QCOMPARE(available[1][0].toString(), "1.0.0");
+    QCOMPARE(updater.newVersion(), "1.0.0");
+}
+
+void TestLtsUpdater::failedCheckWaits()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = reply("HTTP/1.1 500 x\r\nContent-Length: 0\r\n\r\n");
+    TestUpdater updater(server);
+    updater.check();
+    QTRY_COMPARE(server.requests.size(), 1);
+    QTest::qWait(100);
+    updater.time += k_Day - 1;
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 1);
+    updater.time += 1;
+    QTRY_COMPARE(server.requests.size(), 2);
+
+    // After a good one it is a week again
+    server.handlers[k_ApiPath] = ok("[]");
+    QTest::qWait(100);
+    updater.time += k_Day;
+    QTRY_COMPARE(server.requests.size(), 3);
+    QTest::qWait(100);
+    updater.time += k_Day;
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 3);
+}
+
+void TestLtsUpdater::noWeeklyCheckDuringStream()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("[]");
+    TestUpdater updater(server);
+    updater.check();
+    QTRY_COMPARE(server.requests.size(), 1);
+    QTest::qWait(100);
+
+    // Whoever knows about the stream
+    updater.setStreaming(true);
+    updater.time += k_Week;
+    QTest::qWait(100);
+    updater.sessionExists = true;
+    updater.setStreaming(false);
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 1);
+    updater.sessionExists = false;
+    QTRY_COMPARE(server.requests.size(), 2);
+    QTest::qWait(100);
+
+    // A stream that started during the check. The result is not shown, but not forgotten either.
+    server.handlers[k_ApiPath] = [&](QTcpSocket* socket) {
+        updater.sessionExists = true;
+        ok(releaseList("v1.0.0-rc.2"))(socket);
+    };
+    updater.time += k_Week;
+    QTRY_COMPARE(server.requests.size(), 3);
+    QTest::qWait(100);
+    QCOMPARE(updater.phase(), "");
+    QCOMPARE(server.requests.size(), 3);
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.2"));
+    updater.sessionExists = false;
+    QTRY_COMPARE(updater.phase(), "available");
+}
+
+void TestLtsUpdater::clockSetBack()
+{
+    ReleaseServer server;
+    server.handlers[k_ApiPath] = ok("[]");
+    TestUpdater updater(server);
+    updater.check();
+    QTRY_COMPARE(server.requests.size(), 1);
+    updater.time -= 1000 * k_Day;
+    QTest::qWait(100);
+    updater.time += k_Week - 1;
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 1);
+    updater.time += 1;
+    QTRY_COMPARE(server.requests.size(), 2);
+}
+
+void TestLtsUpdater::dialogDuringWeeklyCheck()
+{
+    ReleaseServer server;
+    TestUpdater updater(server);
+    updater.check();
+    QTRY_COMPARE(updater.phase(), "available");
+
+    // The user closes the dialog, and the check goes on
+    const Handler hanging = reply("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n[", false);
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.3"));
+    updater.time += k_Week;
+    QTRY_COMPARE(server.requests.size(), 2);
+    updater.cancel();
+    QTRY_COMPARE(updater.newVersion(), "1.0.0-rc.3");
+
+    // The user starts the update, and its download doesn't mix with the check
+    TestUpdater second(server);
+    server.handlers[k_ApiPath] = ok(releaseList("v1.0.0-rc.2"));
+    second.check();
+    QTRY_COMPARE(second.phase(), "available");
+    server.handlers[k_ApiPath] = hanging;
+    server.requests.clear();
+    second.time += k_Week;
+    QTRY_COMPARE(server.requests.size(), 1);
+    second.install();
+    QTRY_COMPARE(second.started.count(), 1);
+    QCOMPARE(second.checkedSignature, "signature");
+    QCOMPARE(second.checkedFile, "installer");
+
+    // No check while the installer runs
+    second.time += k_Week;
+    QTest::qWait(100);
+    QCOMPARE(server.requests.size(), 3);
 }
 
 void TestLtsUpdater::removesFolderWhenDestroyed()

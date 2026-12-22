@@ -52,7 +52,7 @@ public:
     bool streaming() const { return m_Streaming; }
     void setStreaming(bool streaming);
 
-    // Looks for an update, once per app start. Failures are only logged.
+    // Looks for an update now, and from then on weekly while the app is open. Failures are only logged.
     void check();
 
     // Downloads, checks and starts the installer
@@ -73,7 +73,7 @@ signals:
 protected:
     // For the unit tests, which replace the network and the Windows parts below. Takes ownership of the downloader.
     LtsUpdater(const QString& installedVersion, std::function<bool()> sessionExists, UpdateDownloader* downloader,
-               int startCheckMs, QObject* parent);
+               int startCheckMs, int weeklyTimerMs, QObject* parent);
 
     virtual bool canSelfInstall() const;
     virtual bool otherInstanceRuns() const;
@@ -82,6 +82,9 @@ protected:
     virtual UpdateLauncher::StartResult startInstaller(QString* error);
     virtual bool isInstallerRunning() const;
 
+    // Milliseconds on the clock of the PC, which goes on while it sleeps
+    virtual qint64 currentTime() const;
+
 private:
     enum class Request { None, ReleaseList, Signature, Installer };
 
@@ -89,6 +92,8 @@ private:
     void onSucceeded(const QByteArray& data);
     void onFailed(const QString& error);
     void onReleaseList(const QByteArray& json);
+    void onWeeklyTimer();
+    bool isIdle() const;
     void checkAndStart();
     void onStartChecked();
     bool isBlocked();
@@ -104,6 +109,9 @@ private:
     Request m_Request = Request::None;
     QTimer m_CheckTimer;
     QTimer m_StartTimer;
+    QTimer m_WeeklyTimer;
+    qint64 m_LastCheck = 0;
+    qint64 m_CheckInterval = 0;
     QString m_Phase;
     QString m_Message;
     QString m_Folder;

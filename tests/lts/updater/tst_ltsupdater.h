@@ -26,6 +26,12 @@ private slots:
     void refusesWithOtherInstance();
     void streamStopsDownload();
     void streamPostponesCheck();
+    void checksWeekly();
+    void showsEachVersionOnce();
+    void failedCheckWaits();
+    void noWeeklyCheckDuringStream();
+    void clockSetBack();
+    void dialogDuringWeeklyCheck();
     void removesFolderWhenDestroyed();
 
 private:
