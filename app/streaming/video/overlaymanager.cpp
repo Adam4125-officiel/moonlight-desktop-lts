@@ -226,6 +226,21 @@ SDL_Surface* OverlayManager::RenderTextOutlinedWrapped(TTF_Font* font, const cha
         return nullptr;
     }
 
+    // moonlight-lts: a bar behind the selected line of the menu, as wide as the longest line
+    const QStringList lines = QString(text).split('\n');
+    for (int i = 0; i < lines.size(); i++) {
+        if (lines[i].startsWith("> ")) {
+            int width = 0;
+            for (const QString& line : lines) {
+                int lineWidth = 0;
+                TTF_SizeUTF8(font, line.toUtf8(), &lineWidth, nullptr);
+                width = SDL_max(width, lineWidth);
+            }
+            SDL_Rect bar = { 0, outlineWidth + i * TTF_FontLineSkip(font), width + 2 * outlineWidth, TTF_FontLineSkip(font) };
+            SDL_FillRect(outlineSurface, &bar, SDL_MapRGBA(outlineSurface->format, 0x20, 0x50, 0xA0, 0xFF));
+        }
+    }
+
     // Merge the texts
     SDL_Rect dst = { outlineWidth, outlineWidth, textSurface->w, textSurface->h };
     SDL_BlitSurface(textSurface, nullptr, outlineSurface, &dst);
