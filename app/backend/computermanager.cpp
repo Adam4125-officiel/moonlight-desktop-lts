@@ -754,7 +754,8 @@ private:
                 return tr("Pairing failed. Generate a new PIN on the host and try again.");
             }
         } catch (const GfeHttpResponseException& e) {
-            return tr("The host returned an error: %1").arg(e.toQString());
+            // Without "<", no label takes the host's text for HTML
+            return tr("The host returned an error: %1").arg(e.toQString().remove(QLatin1Char('<')));
         } catch (const QtNetworkReplyException& e) {
             // Don't show or log the exception's text: it can contain the request URL with otpauth
             qWarning() << "One-time PIN pairing failed with network error" << e.getError();

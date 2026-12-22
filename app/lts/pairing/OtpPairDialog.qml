@@ -114,6 +114,7 @@ NavigableDialog {
 
         Label {
             text: qsTr("Pair with %1 using a one-time PIN").arg(dialog.pcName)
+            textFormat: Text.PlainText // The name comes from the host
             font.bold: true
             wrapMode: Text.Wrap
             Layout.maximumWidth: 400
@@ -170,6 +171,7 @@ NavigableDialog {
 
         Label {
             text: dialog.errorText
+            textFormat: Text.PlainText // Can contain text from the host
             visible: text !== ""
             wrapMode: Text.Wrap
             Layout.maximumWidth: 400
