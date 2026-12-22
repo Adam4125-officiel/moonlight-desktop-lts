@@ -160,6 +160,17 @@ QVector<int> MouseGate::release()
     return hostButtons;
 }
 
+FullScreenCapture captureAfterFullScreenChange(bool fullScreen, bool gameMouse, bool captured, bool locked)
+{
+    if (fullScreen) {
+        return captured ? FullScreenCapture::Keep : FullScreenCapture::Capture;
+    }
+    if (gameMouse) {
+        return captured ? FullScreenCapture::Free : FullScreenCapture::Keep;
+    }
+    return locked ? FullScreenCapture::Unlock : FullScreenCapture::Keep;
+}
+
 bool TouchGate::handleFinger(int touchpad, int finger, Event event)
 {
     const int id = touchpad * 256 + finger;

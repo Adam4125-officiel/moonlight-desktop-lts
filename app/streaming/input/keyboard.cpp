@@ -61,13 +61,23 @@ void SdlInputHandler::performSpecialKeyCombo(KeyCombo combo)
                     "Detected full-screen toggle combo");
         Session::s_ActiveSession->toggleFullscreen();
 
-        // moonlight-lts: full screen captures the mouse and keyboard, a window leaves them free. This comes after the
-        // change, because releasing the capture before it can break leaving full screen (see notifyFocusLost()).
-        {
-            const bool fullScreen = SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN;
-            if (isCaptureActive() != fullScreen) {
-                setCaptureActive(fullScreen);
-            }
+        // moonlight-lts: full screen captures, a window doesn't trap the pointer. This comes after the change, because
+        // releasing the capture before it can break leaving full screen (see notifyFocusLost()).
+        switch (captureAfterFullScreenChange(SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN,
+                                             !m_AbsoluteMouseMode, isCaptureActive(), m_PointerRegionLockActive)) {
+        case FullScreenCapture::Capture:
+            setCaptureActive(true);
+            break;
+        case FullScreenCapture::Free:
+            setCaptureActive(false);
+            break;
+        case FullScreenCapture::Unlock:
+            // Only a lock set with Ctrl+Alt+Shift+L is left here. Forget it, so it follows full screen again.
+            m_PointerRegionLockToggledByUser = false;
+            updatePointerRegionLock();
+            break;
+        case FullScreenCapture::Keep:
+            break;
         }
 
         // Force raise all keys just be safe across this full-screen/windowed
