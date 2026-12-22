@@ -35,8 +35,7 @@ SdlInputHandler::SdlInputHandler(StreamingPreferences& prefs, int streamWidth, i
       m_NumFingersDown(0),
       // moonlight-lts
       m_StreamMenu(Session::get()->m_Computer, Session::get()->getOverlayManager()),
-      m_MoveMouseToNewMonitor(prefs.moveMouseToNewMonitor),
-      m_QuitAppAfter(prefs.quitAppAfter)
+      m_MoveMouseToNewMonitor(prefs.moveMouseToNewMonitor)
 {
     // System keys are always captured when running without a DE
     if (!WMUtils::isRunningDesktopEnvironment()) {

@@ -52,7 +52,7 @@ StreamMenuConfig SdlInputHandler::streamMenuConfig(bool usesController)
     config.fullScreen = SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN;
     config.pointerLocked = m_PointerRegionLockActive;
     config.keyboardGrabbed = isSystemKeyCaptureActive();
-    config.disconnectQuitsGame = m_QuitAppAfter;
+    config.disconnectQuitsGame = session->m_Preferences->quitAppAfter;
     return config;
 }
 
@@ -194,7 +194,9 @@ void SdlInputHandler::handleStreamMenuInput(Input input, int digit)
         performSpecialKeyCombo(KeyComboToggleKeyboardGrab);
         break;
     case MenuAction::DisconnectAndExit:
-        performSpecialKeyCombo(KeyComboQuitAndExit);
+        // Not KeyComboQuitAndExit: that also quits the game
+        Session::get()->exitAfterStream();
+        performSpecialKeyCombo(KeyComboQuit);
         break;
     default:
         break;

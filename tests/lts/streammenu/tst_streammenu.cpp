@@ -1,3 +1,4 @@
+#include "lts/streammenu/appafterstream.h"
 #include "lts/streammenu/cursormove.h"
 #include "lts/streammenu/hostkeys.h"
 #include "lts/streammenu/inputgate.h"
@@ -273,10 +274,29 @@ private slots:
         model.open(fullConfig());
         pick(model, QStringLiteral("More"));
         QVERIFY(model.isOn(Page::More));
-        for (const char letter : { 'V', 'C', 'L', 'K', 'Z', 'E' }) {
+        for (const char letter : { 'V', 'C', 'L', 'K', 'Z' }) {
             QVERIFY(model.text().contains(QStringLiteral("Ctrl+Alt+Shift+") + QLatin1Char(letter)));
         }
         checkSize(model);
+    }
+
+    // It must not say or do the same as Ctrl+Alt+Shift+E, which also quits the game
+    void exitKeepsGame()
+    {
+        for (bool setting : { false, true }) {
+            StreamMenuConfig config = fullConfig();
+            config.disconnectQuitsGame = setting;
+            Model model;
+            model.open(config, Page::More);
+            QVERIFY(!model.text().contains(QStringLiteral("Ctrl+Alt+Shift+E")));
+            const auto result = pick(model, QStringLiteral("close Moonlight (game keeps running)"));
+            QVERIFY(result.closed);
+            QCOMPARE(int(result.action), int(MenuAction::DisconnectAndExit));
+
+            QVERIFY(!quitsApp(AppAfterStream::Keep, setting));
+            QVERIFY(quitsApp(AppAfterStream::Quit, setting));
+            QCOMPARE(quitsApp(AppAfterStream::FollowSetting, setting), setting);
+        }
     }
 
     void serverCommandsLoad()

@@ -14,6 +14,7 @@ unix: QMAKE_CXXFLAGS += $$system(pkg-config --cflags sdl2)
 DEFINES += SDL_MAIN_HANDLED
 
 HEADERS += \
+    $$APP/lts/streammenu/appafterstream.h \
     $$APP/lts/streammenu/cursormove.h \
     $$APP/lts/streammenu/hostkeys.h \
     $$APP/lts/streammenu/inputgate.h \

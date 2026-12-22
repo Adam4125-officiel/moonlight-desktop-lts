@@ -295,7 +295,6 @@ private:
     TouchGate m_TouchGates[MAX_GAMEPADS];
     CursorMove m_CursorMove;
     bool m_MoveMouseToNewMonitor;
-    bool m_QuitAppAfter;
 
     static const int k_ButtonMap[];
 };

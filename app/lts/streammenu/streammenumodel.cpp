@@ -179,7 +179,9 @@ QVector<StreamMenuModel::Entry> StreamMenuModel::moreEntries() const
                          shortcut('K') });
         entries.append({ MenuAction::ReleaseInput, QStringLiteral("Release or capture mouse"), shortcut('Z') });
     }
-    entries.append({ MenuAction::DisconnectAndExit, QStringLiteral("Disconnect and exit"), shortcut('E'), -1, false });
+    // Ctrl+Alt+Shift+E is not shown, because it also quits the game
+    entries.append({ MenuAction::DisconnectAndExit, QStringLiteral("Disconnect and close Moonlight (game keeps running)"),
+                     QString(), -1, false });
 
     return entries;
 }

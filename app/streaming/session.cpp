@@ -1340,7 +1340,7 @@ private:
         // Only quit the running app if our session terminated gracefully
         bool shouldQuit =
                 !m_Session->m_UnexpectedTermination &&
-                (m_Session->m_Preferences->quitAppAfter || m_Session->m_QuitAppAfterStream); // moonlight-lts
+                quitsApp(m_Session->m_AppAfterStream, m_Session->m_Preferences->quitAppAfter); // moonlight-lts:
 
         // The video decoder must already be destroyed, since it could
         // try to interact with APIs that can only be called between
