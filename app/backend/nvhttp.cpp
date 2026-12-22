@@ -1,5 +1,6 @@
 #include "nvhttp.h"
 #include "nvcomputer.h"
+#include "lts/boxart/boxartimage.h" // moonlight-lts:
 #include "lts/hosttext/hosttext.h" // moonlight-lts:
 #include <Limelight.h>
 
@@ -448,7 +449,7 @@ NvHTTP::getBoxArt(int appId)
                                           "&AssetType=2&AssetIdx=0",
                                           REQUEST_TIMEOUT_MS,
                                           NvLogLevel::NVLL_VERBOSE);
-    QImage image = QImageReader(reply).read();
+    QImage image = BoxArtImage::read(reply); // moonlight-lts:
     delete reply;
 
     return image;
