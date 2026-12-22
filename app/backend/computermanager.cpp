@@ -696,6 +696,103 @@ void ComputerManager::pairHost(QSharedPointer<NvComputer> computer, QString pin)
     QThreadPool::globalInstance()->start(pairing);
 }
 
+// moonlight-lts: begin one-time-PIN pairing
+class PendingOtpPairingTask : public QObject, public QRunnable
+{
+    Q_OBJECT
+
+public:
+    PendingOtpPairingTask(ComputerManager* computerManager, QSharedPointer<NvComputer> computer,
+                          QString pin, QString passphrase, QByteArray sessionId, quint64 attemptId)
+        : m_Computer(computer),
+          m_Pin(pin),
+          m_Passphrase(passphrase),
+          m_SessionId(sessionId),
+          m_AttemptId(attemptId)
+    {
+        // Queued in this order, so the PC already shows as paired when the dialog closes
+        connect(this, &PendingOtpPairingTask::computerStateChanged,
+                computerManager, &ComputerManager::handleComputerStateChanged);
+        connect(this, &PendingOtpPairingTask::pairingCompleted,
+                computerManager, &ComputerManager::handlePairingCompleted);
+    }
+
+signals:
+    void computerStateChanged(QSharedPointer<NvComputer> computer);
+
+    void pairingCompleted(QSharedPointer<NvComputer> computer, QString error, quint64 attemptId);
+
+private:
+    void run()
+    {
+        const QString error = pair();
+        if (error.isEmpty()) {
+            emit computerStateChanged(m_Computer);
+        }
+        emit pairingCompleted(m_Computer, error, m_AttemptId);
+    }
+
+    // Returns the error message, or a null string if paired
+    QString pair()
+    {
+        try {
+            NvPairingManager pairingManager(m_Computer.data());
+
+            // Any other host would ignore the one-time PIN and wait for a normal one, so don't start pairing there
+            if (!pairingManager.isApolloHost()) {
+                return tr("This host doesn't support one-time PINs, which need Apollo. Close this dialog and select the PC to pair normally.");
+            }
+
+            QString appVersion;
+            {
+                QReadLocker lock(&m_Computer->lock);
+                appVersion = m_Computer->appVersion;
+            }
+
+            QSslCertificate serverCert;
+            switch (pairingManager.pairWithOtp(appVersion, m_Pin, m_Passphrase, m_SessionId, serverCert)) {
+            case NvPairingManager::PairState::PAIRED: {
+                QWriteLocker lock(&m_Computer->lock);
+                m_Computer->serverCert = serverCert;
+                // Don't wait for the next poll: until then, Enter on the PC would start a normal pairing
+                m_Computer->pairState = NvComputer::PS_PAIRED;
+                return QString();
+            }
+            case NvPairingManager::PairState::PIN_WRONG:
+                // Apollo accepts any one-time PIN at first, so all of these cases end here
+                return tr("Pairing failed. The PIN or the passphrase may be wrong, or the PIN may have expired. Check both, or generate a new PIN on the host.");
+            default:
+                return tr("Pairing failed. Generate a new PIN on the host and try again.");
+            }
+        } catch (const GfeHttpResponseException& e) {
+            // Without "<", no label takes the host's text for HTML
+            return tr("The host returned an error: %1").arg(e.toQString().remove(QLatin1Char('<')));
+        } catch (const QtNetworkReplyException& e) {
+            // Don't show or log the exception's text: it can contain the request URL with otpauth
+            qWarning() << "One-time PIN pairing failed with network error" << e.getError();
+            if (e.getError() == QNetworkReply::TimeoutError) {
+                return tr("The host didn't answer in time. Check that it is running and supports one-time PINs, then try again.");
+            }
+            return tr("The connection to the host failed. Check that it is running, then try again.");
+        }
+    }
+
+    QSharedPointer<NvComputer> m_Computer;
+    QString m_Pin;
+    QString m_Passphrase;
+    QByteArray m_SessionId;
+    quint64 m_AttemptId;
+};
+
+void ComputerManager::pairHostWithOtp(QSharedPointer<NvComputer> computer, QString pin, QString passphrase, QByteArray sessionId)
+{
+    quint64 attemptId = ++m_NextPairingAttemptId;
+    m_ActivePairingAttempts[computer->uuid] = attemptId;
+
+    QThreadPool::globalInstance()->start(new PendingOtpPairingTask(this, computer, pin, passphrase, sessionId, attemptId));
+}
+// moonlight-lts: end
+
 class PendingQuitTask : public QObject, public QRunnable
 {
     Q_OBJECT

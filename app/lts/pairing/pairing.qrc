@@ -1,0 +1,6 @@
+<RCC>
+    <!-- Next to the upstream QML files, so both sides find each other without an import -->
+    <qresource prefix="/gui">
+        <file>OtpPairDialog.qml</file>
+    </qresource>
+</RCC>
