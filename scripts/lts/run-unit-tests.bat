@@ -18,6 +18,8 @@ set "LIBS_DIR=%ROOT%\libs\windows"
 set "INCLUDE=%INCLUDE%;%LIBS_DIR%\include;%LIBS_DIR%\include\x64;%LIBS_DIR%\include\x64\SDL2"
 set "INCLUDE=%INCLUDE%;%ROOT%\moonlight-common-c\moonlight-common-c\src"
 set "LIB=%LIB%;%LIBS_DIR%\lib\x64"
+rem Compile the files of a suite in parallel
+set "CL=/MP %CL%"
 
 rem The DLLs that we ship come before any other copy
 set "PATH=%LIBS_DIR%\lib\x64;%PATH%"
