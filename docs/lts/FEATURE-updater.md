@@ -4,7 +4,7 @@ Status: implemented in PR #12, tested on Windows in CI with a stand-in installer
 
 ## Behavior
 
-- One check per app start, over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
+- One check per app start, and one per week while the app stays open (never during a stream), over HTTPS, to the GitHub releases API of this repo. Failures are logged and otherwise silent.
 - A newer version shows upstream's update button in the toolbar. Nothing is downloaded or installed until the user
   clicks it and confirms. Nothing pops up by itself, so a stream is never interrupted.
 - After confirmation: download with progress and cancel, verify, Windows asks for administrator rights, Moonlight closes,

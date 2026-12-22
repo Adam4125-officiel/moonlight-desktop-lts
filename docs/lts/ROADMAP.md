@@ -42,7 +42,7 @@ install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Independent review of the whole updater and pipeline, fixes, merge.
+- Independent review of the whole updater and pipeline, fixes, merge. Add the weekly check (DECISIONS #13).
 - Both public keys in `updatepubkeys.h`, and a `## 1.0.0-rc.1` section in `CHANGELOG.md` (release notes are made from it).
 - The owner's signing setup (below).
 
@@ -50,5 +50,5 @@ While that waits: step 5, then step 4 on branches that stay out of `master` unti
 
 ## Needs the owner
 
-- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery), `release` environment, first wiki page.
+- Before `v1.0.0-rc.1`: signing key pairs (primary and recovery), `release` environment. (First wiki page: done.)
 - Real streaming tests on Windows.
