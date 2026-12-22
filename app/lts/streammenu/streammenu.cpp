@@ -146,8 +146,7 @@ void StreamMenu::loadList(MenuAction action)
 
 bool StreamMenu::switchMonitor(int index, bool centerCursor)
 {
-    // Switching to the monitor that is already streamed would only interrupt the picture
-    if (index < 0 || index >= m_Monitors.size() || m_Monitors.at(index).capturing) {
+    if (index < 0 || index >= m_Monitors.size() || !m_HostMonitors.needsSwitch(m_Monitors.at(index))) {
         return false;
     }
 

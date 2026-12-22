@@ -1,4 +1,5 @@
 #include "hostmonitors.h"
+#include "cursormove.h"
 
 #include "backend/nvcomputer.h"
 #include "backend/nvhttp.h"
@@ -51,13 +52,19 @@ struct HostMonitors::Result
 // What the tasks may touch
 struct HostMonitors::Shared
 {
-    // The requests we are waiting for, or 0. A switch that is not sent yet must not end up in the next stream.
+    // The requests we are waiting for, or 0. A switch counts until the host's list shows it. A switch that is not sent yet must not end up in the next stream.
     std::atomic<quint32> loadId { 0 };
     std::atomic<quint32> switchId { 0 };
 
     QMutex lock;
     bool closed = false; // Protected by lock
     QVector<Result> results; // Protected by lock
+
+    void switchDone(quint32 id)
+    {
+        // Unless there is a newer one
+        switchId.compare_exchange_strong(id, 0);
+    }
 
     void postResult(const Result& result)
     {
@@ -105,6 +112,9 @@ HostMonitors::Address HostMonitors::address() const
 
 void HostMonitors::load()
 {
+    m_LoadedDuringSwitch = m_Shared->switchId != 0 ||
+            (m_KeySwitchTime && SDL_GetTicks() - *m_KeySwitchTime <= CursorMove::TIMEOUT_MS);
+
     const quint32 id = ++m_LastId;
     m_Shared->loadId = id;
 
@@ -132,9 +142,10 @@ void HostMonitors::cancelLoading()
     m_Shared->loadId = 0;
 }
 
-void HostMonitors::forgetSwitch()
+void HostMonitors::keySwitchRequested()
 {
     m_Shared->switchId = 0;
+    m_KeySwitchTime = SDL_GetTicks();
 }
 
 void HostMonitors::switchTo(const HostMonitor& monitor, bool centerCursor)
@@ -176,11 +187,13 @@ void HostMonitors::switchTo(const HostMonitor& monitor, bool centerCursor)
                 const QVector<HostMonitor> monitors = parseMonitorList(host.get(LIST_TIMEOUT_MS));
                 for (const HostMonitor& current : monitors) {
                     if (current.capturing && current.id == monitor.id) {
+                        shared->switchDone(id);
                         return;
                     }
                 }
             } catch (const std::exception&) {
                 // We can't tell. If the switch ended the stream, the usual error comes from the connection.
+                shared->switchDone(id);
                 return;
             }
         }

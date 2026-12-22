@@ -246,10 +246,45 @@ private slots:
         m_Host->switches = false;
         m_Monitors->switchTo(DELL, true);
         pump(500);
-        m_Monitors->forgetSwitch();
+        m_Monitors->keySwitchRequested();
         pump(7000);
         QCOMPARE(m_Failed, 0);
         QCOMPARE(m_Host->requests.size(), 1);
+    }
+
+    // Going back while the host still reports the old monitor
+    void activeMonitorDuringSwitch()
+    {
+        m_Monitors->load();
+        QVERIFY(waitFor(m_Loaded));
+        QVERIFY(!m_Monitors->needsSwitch(m_List.at(0)));
+        QVERIFY(m_Monitors->needsSwitch(m_List.at(1)));
+
+        m_Host->switches = false;
+        m_Monitors->switchTo(DELL, true);
+        m_Loaded = 0;
+        m_Monitors->load();
+        QVERIFY(waitFor(m_Loaded));
+        QVERIFY(m_List.at(0).capturing && m_Monitors->needsSwitch(m_List.at(0)));
+
+        // The switch finishes, but the list on the screen is still the old one
+        m_Host->active = "{b}";
+        pump(2500);
+        QVERIFY(m_Monitors->needsSwitch(m_List.at(0)));
+
+        // A new list can be trusted again
+        m_Loaded = 0;
+        m_Monitors->load();
+        QVERIFY(waitFor(m_Loaded));
+        QVERIFY(m_List.at(1).capturing && !m_Monitors->needsSwitch(m_List.at(1)));
+        QCOMPARE(m_Failed, 0);
+
+        // The same after a switch with keys
+        m_Monitors->keySwitchRequested();
+        m_Loaded = 0;
+        m_Monitors->load();
+        QVERIFY(waitFor(m_Loaded));
+        QVERIFY(m_Monitors->needsSwitch(m_List.at(1)));
     }
 
     // The stream ends while the host doesn't answer

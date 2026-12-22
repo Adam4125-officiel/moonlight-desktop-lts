@@ -344,7 +344,7 @@ bool SdlInputHandler::hostSwitchesMonitors()
 
 void SdlInputHandler::monitorSwitchRequested()
 {
-    m_StreamMenu.hostMonitors().forgetSwitch();
+    m_StreamMenu.hostMonitors().keySwitchRequested();
 
     if (m_MoveMouseToNewMonitor && hostSwitchesMonitors()) {
         m_CursorMove.switchRequested(SDL_GetTicks());

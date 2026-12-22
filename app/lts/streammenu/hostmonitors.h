@@ -8,6 +8,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 class NvComputer;
 
@@ -43,10 +44,14 @@ public:
     void load();
     void cancelLoading();
 
+    // False if a monitor of the last list is already streamed: switching would only interrupt the picture. If a switch
+    // was going on when the list was requested, it may already be on its way to another monitor.
+    bool needsSwitch(const HostMonitor& monitor) const { return !monitor.capturing || m_LoadedDuringSwitch; }
+
     void switchTo(const HostMonitor& monitor, bool centerCursor);
 
-    // Another switch was requested in another way, so don't report on the last one anymore
-    void forgetSwitch();
+    // Another switch was requested with keys, so don't report on the last one anymore
+    void keySwitchRequested();
 
     // Handles SDL_CODE_HOST_MONITORS
     void handleUserEvent();
@@ -61,5 +66,7 @@ private:
     QSharedPointer<NvComputer> m_Computer;
     Callbacks m_Callbacks;
     quint32 m_LastId = 0;
+    bool m_LoadedDuringSwitch = false;
+    std::optional<quint32> m_KeySwitchTime; // From SDL_GetTicks()
     std::shared_ptr<Shared> m_Shared;
 };
