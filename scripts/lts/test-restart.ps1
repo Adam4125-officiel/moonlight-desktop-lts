@@ -120,14 +120,15 @@ Stop-App $app
 $update = Start-Update $cmd '/c exit 1603'
 $app = Assert-Restarted 'after a failed update'
 Assert ((Get-Title $update.Id) -ceq $ours.Name) 'a message is shown'
-$message = Get-Process -Id $update.Id
-Assert ($message.CloseMainWindow() -and $message.WaitForExit(10 * 1000)) 'the restarter ends with its message'
+Assert (Wait-Until 150 { Test-Ended $update }) 'it closed itself'
 Stop-App $app
 
-# 5. Windows has to restart first: only a message, which closes itself
+# 5. Windows has to restart first: only a message, for an hour
 $update = Start-Update $cmd '/c exit 3010'
 Assert (Wait-Until 30 { (Get-Title $update.Id) -ceq $ours.Name }) 'a message is shown'
-Assert (Wait-Until 150 { Test-Ended $update }) 'it closed itself'
+Start-Sleep -Seconds 5
+$message = Get-Process -Id $update.Id
+Assert ($message.CloseMainWindow() -and $message.WaitForExit(10 * 1000)) 'the restarter ends with its message'
 Assert (@(Get-OurApps).Count -eq 0) 'Moonlight was not started'
 
 Write-Host 'Restart test passed'

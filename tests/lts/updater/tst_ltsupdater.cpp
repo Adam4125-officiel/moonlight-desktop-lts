@@ -119,11 +119,12 @@ protected:
     bool canRestart() const override { return canRestartHere; }
     bool startRestarter(QString* error) override
     {
-        // Only once the installer surely runs, and before the app is told to quit
-        restarterCount += phase() == "starting" && started.isEmpty() ? 1 : 100;
+        // Right after the installer
+        restarterCount += phase() == "starting" && startCount > 0 && started.isEmpty() ? 1 : 100;
         *error = "test";
         return restarterStarts;
     }
+    void stopRestarter() override { restarterCount--; }
     qint64 currentTime() const override { return time; }
 };
 
@@ -318,6 +319,8 @@ void TestLtsUpdater::failures()
     // The app stays open
     QTest::qWait(100);
     QCOMPARE(updater.started.count(), 0);
+
+    // A restarter that was started must be gone, or it would open Moonlight much later
     QCOMPARE(updater.restarterCount, 0);
     updater.cancel();
     QCOMPARE(updater.phase(), "available");
@@ -725,27 +728,31 @@ void TestLtsUpdater::checksByHand()
 void TestLtsUpdater::checksByHandFailure_data()
 {
     QTest::addColumn<Handler>("api");
-    QTest::newRow("junk") << ok("junk");
-    QTest::newRow("not a list") << ok("{\"message\":\"x\"}");
-    QTest::newRow("too many requests") << reply("HTTP/1.1 403 x\r\nContent-Length: 0\r\n\r\n");
-    QTest::newRow("cut off") << reply("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[");
+    QTest::addColumn<QString>("state");
+    QTest::newRow("junk") << ok("junk") << "failed";
+    QTest::newRow("not a list") << ok("{\"message\":\"x\"}") << "failed";
+    QTest::newRow("too many requests") << reply("HTTP/1.1 403 x\r\nContent-Length: 0\r\n\r\n") << "rateLimited";
+    QTest::newRow("too many requests, 429") << reply("HTTP/1.1 429 x\r\nContent-Length: 0\r\n\r\n") << "rateLimited";
+    QTest::newRow("server error") << reply("HTTP/1.1 500 x\r\nContent-Length: 0\r\n\r\n") << "failed";
+    QTest::newRow("cut off") << reply("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n[") << "failed";
 }
 
 void TestLtsUpdater::checksByHandFailure()
 {
     QFETCH(Handler, api);
+    QFETCH(QString, state);
     ReleaseServer server;
     server.handlers[k_ApiPath] = api;
     TestUpdater updater(server);
     updater.checkNow();
-    QTRY_COMPARE(updater.checkState(), "failed");
+    QTRY_COMPARE(updater.checkState(), state);
     QCOMPARE(updater.phase(), "");
 
     // It works again
     server.handlers[k_ApiPath] = ok("[]");
     updater.checkNow();
     QVERIFY(updater.checkedTooSoon());
-    QCOMPARE(updater.checkState(), "failed");
+    QCOMPARE(updater.checkState(), state);
     QTRY_VERIFY(!updater.checkedTooSoon());
     updater.checkNow();
     QTRY_COMPARE(updater.checkState(), "upToDate");

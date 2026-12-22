@@ -37,13 +37,16 @@ GroupBox {
                     text = qsTr("Moonlight is up to date.")
                     break
                 case "failed":
-                    text = qsTr("The check failed. Check your Internet connection, or try again later.")
+                    text = qsTr("The check failed. Check your Internet connection and try again.")
+                    break
+                case "rateLimited":
+                    text = qsTr("GitHub got too many requests from your network. Try again later.")
                     break
                 default:
                     text = qsTr("Installed version: %1").arg(group.updater.installedVersion)
                 }
                 if (group.updater.checkedTooSoon) {
-                    text += "\n" + qsTr("The last check was a moment ago. You can check again in half a minute.")
+                    text += "\n" + qsTr("The last check was a moment ago. You can check again in a minute.")
                 }
                 return text
             }

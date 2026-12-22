@@ -6,12 +6,15 @@
 namespace RestartPlan {
 
 enum class Result { Installed, WindowsMustRestart, Cancelled, Failed };
-enum class Message { None, WindowsMustRestart, NotInstalled, Broken };
+enum class Message { None, WindowsMustRestart, NotInstalled, StillRuns, Broken };
 
 struct Situation
 {
     // Windows is shutting down or the user is signing out, which may also be why the installer ended
     bool sessionEnds = false;
+
+    // The Moonlight that started the update hangs instead of quitting
+    bool oldRuns = false;
 
     // The recorded install folder has our exe. The record itself is a sign of a complete install: an update removes it
     // before the old files, writes it after the new ones, and a failed update brings back all of it.
@@ -59,6 +62,9 @@ constexpr Plan plan(Result result, const Situation& situation)
         return { false, Message::WindowsMustRestart };
     }
 
+    if (situation.oldRuns) {
+        return { false, Message::StillRuns };
+    }
     if (!situation.installed) {
         return { false, Message::Broken };
     }

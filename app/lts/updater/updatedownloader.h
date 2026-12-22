@@ -30,6 +30,9 @@ public:
     // Ends the download with failed(). Does nothing if there is none.
     void cancel();
 
+    // Whether the last download failed because GitHub got too many requests from this network
+    bool isRateLimited() const { return m_RateLimited; }
+
     // First request: github.com, its asset hosts and its API. Redirects: only github.com and its asset hosts.
     static bool isAllowedUrl(const QUrl& url, bool isRedirect);
 
@@ -67,4 +70,5 @@ private:
     qint64 m_MaxSize;
     qint64 m_Received;
     int m_Redirects;
+    bool m_RateLimited = false;
 };

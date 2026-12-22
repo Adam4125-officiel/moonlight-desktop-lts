@@ -11,7 +11,7 @@ publish jobs, a real administrator prompt, and an update started from inside the
 - After confirmation: download with progress and cancel, verify, Windows asks for administrator rights, Moonlight closes,
   the installer shows its progress, and Moonlight starts again (see "Starting again").
 - **"Check for updates" in the settings** (Updates, below the version): the same check, but it also shows failures. At most
-  one request in 30 seconds, counting automatic ones. Not during a stream. Works in portable copies too.
+  one request a minute, counting automatic ones: GitHub allows 60 an hour for a whole network. Not during a stream. Works in portable copies too.
 - Any failure (offline, bad signature, cancelled, administrator prompt declined) leaves the current install alone,
   keeps the app open and says what happened.
 - **Channel follows the installed version:** a stable install is offered stable versions only; an RC install is offered
@@ -44,9 +44,11 @@ publish jobs, a real administrator prompt, and an update started from inside the
 
 ## Starting again
 
-`MoonlightRestart.exe` (`app/lts/updater/restart/`) is a small program without Qt in the install folder. Right before
-Moonlight quits, it copies this program to a new temporary folder, because the installer replaces the original, and starts
-the copy. It waits for the installer, then starts `Moonlight.exe` from the folder recorded in HKLM, once, and ends.
+`MoonlightRestart.exe` (`app/lts/updater/restart/`) is a small program without Qt in the install folder. Right after the
+installer has started, Moonlight copies this program to a new temporary folder, because the installer replaces the
+original, and starts the copy. Not later: the installer may close Moonlight within two seconds. The copy waits for the
+installer, then starts `Moonlight.exe` from the folder recorded in HKLM, once, and ends. If the installer ends at once
+while Moonlight still runs, Moonlight reports that and stops the copy.
 
 | Installer result | What happens |
 |---|---|
@@ -55,6 +57,7 @@ the copy. It waits for the installer, then starts `Moonlight.exe` from the folde
 | Failed | The same, and a message says that the update was not installed. |
 | Windows must restart (3010, 1641) | Only a message: old and new files could be mixed until then. |
 | Nothing is installed afterwards | A message asks to install Moonlight again. |
+| The old Moonlight hangs | A message asks to close it. |
 | Sign-out or shutdown | Nothing. |
 
 - **Rights:** it is started by Moonlight, not by the installer, so it has the user's normal rights and session, whichever
@@ -62,8 +65,8 @@ the copy. It waits for the installer, then starts `Moonlight.exe` from the folde
   a program in the temporary folder must never run elevated. Then the user opens Moonlight by hand, and the dialog says so.
 - It inherits two process handles (installer, old Moonlight) that only allow waiting and reading the exit code. A process
   ID would not do: it can be reused, and a process of another account can't be opened.
-- **Limits:** one hour for the installer, two minutes for the old Moonlight to end, two minutes for a message. Its file is
-  deleted by the next Moonlight, at its start or hourly.
+- **Limits:** one hour for the installer, two minutes for the old Moonlight to end, one hour for a message, or
+  two minutes if Moonlight is open behind it. Its file is deleted by the next Moonlight, at its start or hourly.
 - Works for updates that are started by 1.0.0-rc.3 or later.
 
 **Why not something else:** Restart Manager only restarts programs that it closed itself, and we quit first. The installer

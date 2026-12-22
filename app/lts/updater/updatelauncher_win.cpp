@@ -86,6 +86,9 @@ UpdateLauncher::~UpdateLauncher()
     if (m_Process) {
         CloseHandle(m_Process);
     }
+    if (m_Restarter) {
+        CloseHandle(m_Restarter);
+    }
 }
 
 QString UpdateLauncher::recordedInstallFolder()
@@ -278,15 +281,15 @@ bool UpdateLauncher::isRunning() const
     return !m_Process || WaitForSingleObject(m_Process, 0) == WAIT_TIMEOUT;
 }
 
-bool UpdateLauncher::startRestarter(QString* error) const
+bool UpdateLauncher::startRestarter(QString* error)
 {
     return startRestarterFrom(restarterPath(), error);
 }
 
-bool UpdateLauncher::startRestarterFrom(const QString& restarter, QString* error) const
+bool UpdateLauncher::startRestarterFrom(const QString& restarter, QString* error)
 {
-    if (!m_Process) {
-        *error = QStringLiteral("no installer to wait for");
+    if (!m_Process || m_Restarter) {
+        *error = QStringLiteral("no installer to wait for, or the restarter runs already");
         return false;
     }
     const UniqueHandle installer = inheritableProcess(m_Process);
@@ -342,6 +345,22 @@ bool UpdateLauncher::startRestarterFrom(const QString& restarter, QString* error
         return false;
     }
     CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
+    m_Restarter = process.hProcess;
+    m_RestarterFolder = folder;
     return true;
+}
+
+void UpdateLauncher::stopRestarter()
+{
+    if (!m_Restarter) {
+        return;
+    }
+
+    // Its file can only be deleted when it is gone. If something is in the way, it is deleted later.
+    TerminateProcess(m_Restarter, 1);
+    WaitForSingleObject(m_Restarter, 5000);
+    CloseHandle(m_Restarter);
+    m_Restarter = nullptr;
+    removeUpdateFolder(m_RestarterFolder);
+    m_RestarterFolder.clear();
 }

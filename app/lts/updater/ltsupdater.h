@@ -40,7 +40,7 @@ class LtsUpdater : public QObject
     // "": nothing to say
     // "checking", "upToDate"
     // "available": there is a newer version. Stays until it is installed.
-    // "failed": only after checkNow(). Automatic checks fail silently.
+    // "failed", "rateLimited": only after checkNow(). Automatic checks fail silently.
     Q_PROPERTY(QString checkState READ checkState NOTIFY checkStateChanged)
 
     // checkNow() did nothing, because the last check was a moment ago. Goes back to false when it would work again.
@@ -71,7 +71,7 @@ public:
     // Looks for an update now, and from then on weekly while the app is open. Failures are only logged.
     void check();
 
-    // The same because the user asked for it: checkState also tells about failures. At most one request in 30 seconds.
+    // The same because the user asked for it: checkState also tells about failures. At most one request a minute.
     Q_INVOKABLE void checkNow();
 
     // Downloads, checks and starts the installer
@@ -103,13 +103,14 @@ protected:
     virtual bool isInstallerRunning() const;
     virtual bool canRestart() const;
     virtual bool startRestarter(QString* error);
+    virtual void stopRestarter();
 
     // Milliseconds on the clock of the PC, which goes on while it sleeps
     virtual qint64 currentTime() const;
 
 private:
     enum class Request { None, ReleaseList, Signature, Installer };
-    enum class CheckResult { None, UpToDate, Failed };
+    enum class CheckResult { None, UpToDate, Failed, RateLimited };
 
     void onProgress(qint64 received);
     void onSucceeded(const QByteArray& data);

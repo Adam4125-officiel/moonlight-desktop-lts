@@ -15,8 +15,8 @@ constexpr int k_StartCheckMs = 3000;
 // The timer only looks at the clock now and then. A timer for a whole week would not count the time asleep.
 constexpr int k_WeeklyTimerMs = 60 * 60 * 1000;
 
-// Between two requests that the user asks for
-constexpr int k_CheckPauseMs = 30 * 1000;
+// Between two requests that the user asks for. GitHub allows 60 in an hour for a whole network.
+constexpr int k_CheckPauseMs = 60 * 1000;
 
 constexpr qint64 k_DayMs = 24 * 60 * 60 * 1000;
 constexpr qint64 k_WeekMs = 7 * k_DayMs;
@@ -97,6 +97,8 @@ QString LtsUpdater::checkState() const
         return QStringLiteral("upToDate");
     case CheckResult::Failed:
         return m_UserAsked ? QStringLiteral("failed") : QString();
+    case CheckResult::RateLimited:
+        return m_UserAsked ? QStringLiteral("rateLimited") : QString();
     }
     return QString();
 }
@@ -343,7 +345,7 @@ void LtsUpdater::onFailed(const QString& error)
         // Probably offline. Not every hour from now on, but a week is long.
         m_CheckInterval = k_DayMs;
         qWarning().noquote() << "Update check failed:" << error;
-        finishCheck(CheckResult::Failed);
+        finishCheck(m_Downloader->isRateLimited() ? CheckResult::RateLimited : CheckResult::Failed);
         return;
     }
     qWarning().noquote() << "Update download failed:" << error;
@@ -376,6 +378,11 @@ void LtsUpdater::checkAndStart()
     setPhase(QStringLiteral("starting"));
     const UpdateLauncher::StartResult result = startInstaller(&error);
     if (result == UpdateLauncher::StartResult::Started) {
+        // Now and not when we quit: the installer may close us before that
+        if (m_Restarts && !startRestarter(&error)) {
+            // Not worth stopping the update. The user can open Moonlight by hand.
+            qWarning().noquote() << "Moonlight will not start by itself:" << error;
+        }
         m_StartTimer.start();
         return;
     }
@@ -390,16 +397,12 @@ void LtsUpdater::onStartChecked()
 {
     if (!isInstallerRunning()) {
         qWarning() << "The update installer ended right after its start";
+        stopRestarter();
         fail(tr("The installer stopped right after it was started. The update was probably not installed."));
         return;
     }
 
     qInfo().noquote() << "Installing" << newVersion();
-    QString error;
-    if (m_Restarts && !startRestarter(&error)) {
-        // Not worth stopping the update. The user can open Moonlight by hand.
-        qWarning().noquote() << "Moonlight will not start by itself:" << error;
-    }
     setPhase(QStringLiteral("started"));
     emit installerStarted();
 }
@@ -487,6 +490,11 @@ bool LtsUpdater::startRestarter(QString* error)
     return m_Launcher->startRestarter(error);
 }
 
+void LtsUpdater::stopRestarter()
+{
+    m_Launcher->stopRestarter();
+}
+
 #else
 
 // There is no installer for other systems. They only show that there is a new version.
@@ -526,5 +534,7 @@ bool LtsUpdater::startRestarter(QString*)
 {
     return false;
 }
+
+void LtsUpdater::stopRestarter() {}
 
 #endif
