@@ -1,6 +1,9 @@
 #include "boxartfolder.h"
+#include "boxartimage.h"
 
+#include <QBuffer>
 #include <QDirIterator>
+#include <QImageWriter>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -187,6 +190,36 @@ private slots:
         QVERIFY(!QFile::exists(m_Root + "/" + HOST));
         QVERIFY(QFile::exists(m_Root + "/" + OTHER_HOST + "/1.png"));
 #endif
+    }
+
+    void bitmapIsDecoded()
+    {
+        QImage source(4, 4, QImage::Format_RGB32);
+        source.fill(Qt::red);
+        QBuffer buffer;
+        QVERIFY(buffer.open(QIODevice::ReadWrite));
+        QVERIFY(source.save(&buffer, "PNG"));
+        buffer.seek(0);
+
+        QCOMPARE(BoxArtImage::read(&buffer).size(), source.size());
+    }
+
+    void svgIsRefused()
+    {
+        if (!QImageReader::supportedImageFormats().contains("svg")) {
+            QSKIP("The SVG image plugin is not available");
+        }
+
+        QByteArray svg("<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'>"
+                       "<rect width='4' height='4'/></svg>");
+        QBuffer buffer(&svg);
+        QVERIFY(buffer.open(QIODevice::ReadOnly));
+
+        // Control: this is an image that Qt would decode
+        QVERIFY(!QImageReader(&buffer).read().isNull());
+        buffer.seek(0);
+
+        QVERIFY(BoxArtImage::read(&buffer).isNull());
     }
 };
 
