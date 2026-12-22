@@ -43,6 +43,10 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
         // Ignore synthetic mouse events
         return;
     }
+    // moonlight-lts: already released on the host when the mouse was freed, so it must not capture it again
+    else if (m_MouseGate.handleButton(event->button, event->state == SDL_PRESSED)) {
+        return;
+    }
     else if (!isCaptureActive()) {
         if (event->button == SDL_BUTTON_LEFT && event->state == SDL_RELEASED &&
                 isMouseInVideoRegion(event->x, event->y)) {
@@ -97,6 +101,11 @@ void SdlInputHandler::handleMouseButtonEvent(SDL_MouseButtonEvent* event)
                                BUTTON_ACTION_PRESS :
                                BUTTON_ACTION_RELEASE,
                            button);
+
+    // moonlight-lts
+    if (event->state == SDL_PRESSED) {
+        m_MouseGate.sent(event->button, button);
+    }
 
     if (event->state == SDL_RELEASED && SDL_GetMouseState(nullptr, nullptr) == 0) {
         releasePendingMouseCapture();

@@ -6,7 +6,11 @@ User-visible changes, newest first.
 
 - **Stream menu:** press Ctrl+Alt+Shift+O while streaming, or Select+L1+R1+Y on a controller. It has every function in one
   place, so you don't have to remember shortcuts. The existing shortcuts still work. While the menu is open, the host gets
-  no keys and no controller input.
+  no keys and no controller input. The screen shown while a stream starts mentions the shortcut.
+- **Getting the mouse back:** leaving full screen with Ctrl+Alt+Shift+X or from the menu now also frees the mouse and
+  keyboard. Click in the stream to capture them again. Going to full screen captures them. "Free the mouse" (or "Capture
+  the mouse") is near the top of the menu, with its shortcut Ctrl+Alt+Shift+Z.
+- **No stuck mouse buttons:** a button still held when the mouse is freed is now released on the host.
 - **Leaving from the menu:** "Disconnect and close Moonlight" keeps the game running. Quitting the game is a separate entry
   that asks first. If your settings quit the game after streaming, the menu says "Disconnect and quit game".
   Ctrl+Alt+Shift+E still quits the game and Moonlight, as in official Moonlight.

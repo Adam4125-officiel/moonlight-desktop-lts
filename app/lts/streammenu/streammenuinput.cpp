@@ -50,6 +50,7 @@ StreamMenuConfig SdlInputHandler::streamMenuConfig(bool usesController)
     config.statisticsShown = session->getOverlayManager().isOverlayEnabled(Overlay::OverlayDebug);
     config.desktopMouse = m_AbsoluteMouseMode;
     config.fullScreen = SDL_GetWindowFlags(m_Window) & SDL_WINDOW_FULLSCREEN;
+    config.mouseCaptured = isCaptureActive();
     config.pointerLocked = m_PointerRegionLockActive;
     config.keyboardGrabbed = isSystemKeyCaptureActive();
     config.disconnectQuitsGame = session->m_Preferences->quitAppAfter;
@@ -178,8 +179,12 @@ void SdlInputHandler::handleStreamMenuInput(Input input, int digit)
     case MenuAction::Disconnect:
         performSpecialKeyCombo(KeyComboQuit);
         break;
-    case MenuAction::ReleaseInput:
-        performSpecialKeyCombo(KeyComboUngrabInput);
+    case MenuAction::FreeMouse:
+    case MenuAction::CaptureMouse:
+        // A click may have captured the mouse while the menu was open, so don't just toggle
+        if (isCaptureActive() != (result.action == MenuAction::CaptureMouse)) {
+            performSpecialKeyCombo(KeyComboUngrabInput);
+        }
         break;
     case MenuAction::ToggleCursor:
         performSpecialKeyCombo(KeyComboToggleCursorHide);

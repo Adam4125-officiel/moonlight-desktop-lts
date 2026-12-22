@@ -410,6 +410,12 @@ void SdlInputHandler::setCaptureActive(bool active)
         }
     }
     else {
+        // moonlight-lts: the host would not get the release of a button that is still held
+        const auto heldButtons = m_MouseGate.release();
+        for (int button : heldButtons) {
+            LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, button);
+        }
+
         releasePendingMouseCapture();
         m_MouseWasInVideoRegion = false;
 

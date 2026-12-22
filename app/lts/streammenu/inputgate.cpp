@@ -137,6 +137,29 @@ PadGate::Step PadGate::stickDirection(const PadState& state, int threshold)
     return state.lsX > 0 ? Step::Right : Step::Left;
 }
 
+bool MouseGate::handleButton(int button, bool pressed)
+{
+    // Also for a press: if we never got the last release, the next one is not mistaken for it
+    const bool wasLocal = m_LocalButtons.remove(button);
+    if (pressed) {
+        return false;
+    }
+
+    m_HostButtons.remove(button);
+    return wasLocal;
+}
+
+QVector<int> MouseGate::release()
+{
+    QVector<int> hostButtons;
+    for (auto it = m_HostButtons.constBegin(); it != m_HostButtons.constEnd(); ++it) {
+        m_LocalButtons.insert(it.key());
+        hostButtons.append(it.value());
+    }
+    m_HostButtons.clear();
+    return hostButtons;
+}
+
 bool TouchGate::handleFinger(int touchpad, int finger, Event event)
 {
     const int id = touchpad * 256 + finger;
