@@ -34,7 +34,10 @@ for name in primary recovery other; do
 done
 openssl genpkey -algorithm ed448 -out ed448.pem 2>/dev/null
 primary=$("$sign" pubkey --key primary.pem)
-recovery=$("$sign" pubkey --key - < recovery.pem)
+# Git Bash can't read a key from stdin
+stdin_key=-
+[[ "$OSTYPE" != msys ]] || stdin_key=recovery.pem
+recovery=$("$sign" pubkey --key $stdin_key < recovery.pem)
 other=$("$sign" pubkey --key other.pem)
 head -c 300000 /dev/urandom > setup.exe
 cp setup.exe tampered.exe
@@ -42,13 +45,14 @@ printf x >> tampered.exe
 
 # Signing
 accept sign --key primary.pem --installer setup.exe --version 1.2.3-rc.4 --expect-pubkey "$primary" --out rc.sig
-stdin=recovery.pem accept sign --key - --installer setup.exe --version 1.2.3 --out stable.sig
+stdin=recovery.pem accept sign --key $stdin_key --installer setup.exe --version 1.2.3 --out stable.sig
 [[ $(wc -c < rc.sig) -eq 129 ]] || fail "the signature file is not 129 bytes"
+reject 'key file not found' sign --key missing.pem --installer setup.exe --version 1.2.3 --out no.sig
 reject 'not the expected one' sign --key primary.pem --installer setup.exe --version 1.2.3 --expect-pubkey "$other" --out no.sig
 reject 'not the expected one' sign --key primary.pem --installer setup.exe --version 1.2.3 --expect-pubkey '' --out no.sig
 reject 'not an Ed25519 key' sign --key ed448.pem --installer setup.exe --version 1.2.3 --out no.sig
 reject 'cannot read the private key' sign --key setup.exe --installer setup.exe --version 1.2.3 --out no.sig
-reject 'cannot read the private key' sign --key - --installer setup.exe --version 1.2.3 --out no.sig
+[[ "$OSTYPE" == msys ]] || reject 'cannot read the private key' sign --key - --installer setup.exe --version 1.2.3 --out no.sig
 [[ ! -e no.sig ]] || fail "a refused signature left a file"
 
 # The private key must not show up in the output, not even when tracing
@@ -68,15 +72,40 @@ reject 'invalid signature' verify --pubkey "$other" --installer setup.exe --vers
 reject '64 lowercase hex' verify --pubkey '' --installer setup.exe --version 1.2.3-rc.4 --sig rc.sig
 reject '64 lowercase hex' verify --pubkey "${primary^^}" --installer setup.exe --version 1.2.3-rc.4 --sig rc.sig
 
+# Several signatures. Versions that trust either key accept the file.
+cp rc.sig two.sig
+accept sign --append --key recovery.pem --installer setup.exe --version 1.2.3-rc.4 --out two.sig
+[[ $(wc -l < two.sig) -eq 2 && "$(head -n 1 two.sig)" == "$(cat rc.sig)" ]] || fail "--append changed the first signature"
+accept verify --pubkey "$primary" --installer setup.exe --version 1.2.3-rc.4 --sig two.sig
+accept verify --pubkey "$recovery" --installer setup.exe --version 1.2.3-rc.4 --sig two.sig
+accept verify --pubkey "$other" --pubkey "$recovery" --installer setup.exe --version 1.2.3-rc.4 --sig two.sig
+reject 'invalid signature' verify --pubkey "$other" --installer setup.exe --version 1.2.3-rc.4 --sig two.sig
+reject 'invalid signature' verify --pubkey "$recovery" --installer tampered.exe --version 1.2.3-rc.4 --sig two.sig
+cp two.sig same.sig
+reject 'by this key already' sign --append --key recovery.pem --installer setup.exe --version 1.2.3-rc.4 --out same.sig
+reject 'not the expected one' sign --append --key other.pem --installer setup.exe --version 1.2.3-rc.4 --expect-pubkey "$primary" --out same.sig
+cmp -s two.sig same.sig || fail "a refused signature changed the file"
+reject 'signature file not found' sign --append --key primary.pem --installer setup.exe --version 1.2.3 --out no.sig
+cat two.sig two.sig > four.sig
+accept verify --pubkey "$recovery" --installer setup.exe --version 1.2.3-rc.4 --sig four.sig
+reject '4 signatures already' sign --append --key other.pem --installer setup.exe --version 1.2.3-rc.4 --out four.sig
+echo x >> same.sig
+reject 'malformed signature file' sign --append --key other.pem --installer setup.exe --version 1.2.3-rc.4 --out same.sig
+# Without --append, the file is written anew
+accept sign --key primary.pem --installer setup.exe --version 1.2.3-rc.4 --out four.sig
+cmp -s rc.sig four.sig || fail "an old file was not replaced"
+
 # A message with the prefix of apollo-lts, signed with the same key
 "$sign" message --installer setup.exe --version 1.2.3-rc.4 | sed '1s/.*/apollo-lts-update-sig-v1/' > foreign.txt
 openssl pkeyutl -sign -inkey primary.pem -rawin -in foreign.txt | od -An -v -tx1 | tr -d ' \n' > foreign.sig
 echo >> foreign.sig
 reject 'invalid signature' verify --pubkey "$primary" --installer setup.exe --version 1.2.3-rc.4 --sig foreign.sig
 
-# Only 128 lowercase hex characters and one \n
+# Only 1 to 4 lines of 128 lowercase hex characters and one \n
 hex=$(cat rc.sig)
-for content in '' "$hex" "$hex\r\n" "$hex\n\n" "$hex " "${hex}a" " $hex\n" "${hex:1}\n" "${hex}00\n" "${hex^^}\n" "${hex:0:64}\0${hex:64}\n" "g${hex:1}\n"; do
+for content in '' "$hex" "$hex\r\n" "$hex\n\n" "$hex " "${hex}a" " $hex\n" "${hex:1}\n" "${hex}00\n" "${hex^^}\n" "${hex:0:64}\0${hex:64}\n" "g${hex:1}\n" \
+  "$hex\n$hex\n$hex\n$hex\n$hex\n" "$hex\n$hex" "$hex\n\n$hex\n" "\n$hex\n" "$hex\n${hex:1}\n" "$hex\nx\n" "$hex $hex\n" \
+  "$hex\r\n$hex\r\n" "$hex\n\0"; do
   printf "$content" > bad.sig
   reject 'malformed signature file' verify --pubkey "$primary" --installer setup.exe --version 1.2.3-rc.4 --sig bad.sig
 done

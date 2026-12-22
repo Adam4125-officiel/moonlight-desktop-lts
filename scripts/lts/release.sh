@@ -4,9 +4,11 @@
 #   release.sh key primary|recovery               prints the public key in updatepubkeys.h
 #   release.sh check-keys [--allow-none]          fails unless both public keys are set, safe, different and proven.
 #                                                 --allow-none accepts that neither key is set yet.
-#   release.sh import-keys FILE                   takes over the public-keys.txt of setup-keys.sh
+#   release.sh import-keys FILE [--rotate]        takes over the public-keys.txt of setup-keys.sh. --rotate replaces one
+#                                                 or both keys of published versions, and remembers the old ones.
 #   release.sh check-files DIR VERSION            fails unless DIR holds exactly the packages and matching checksums
 #   release.sh check-files DIR VERSION --signed   the same with a valid signature of the installer
+#   release.sh check-old-versions DIR VERSION     fails unless versions with replaced keys accept the signature file too
 #   release.sh check-changelog VERSION            fails unless the changelog says what changed in VERSION
 #   release.sh check-tag TAG COMMIT               fails unless TAG in our repository still points to COMMIT
 #   release.sh notes VERSION BASE                 prints the release text. BASE is the upstream commit.
@@ -15,6 +17,9 @@
 #
 # scripts/lts/keys holds a proof per key, made by setup-keys.sh, that the owner has the private key. Without it, a typing
 # mistake or a wrong file would only show up when updates fail for everyone.
+#
+# replaced.txt in the same folder has the key pairs that older published versions trust, one "<primary> <recovery>" per
+# line. Those versions update straight to the newest one, so every release needs a signature that they accept.
 set -euo pipefail
 export LC_ALL=C
 
@@ -97,6 +102,7 @@ check_keys() {
   primary=$(key primary)
   recovery=$(key recovery)
   [[ "$primary" != "$recovery" ]] || die "both public keys are the same"
+  check_replaced
   for role in primary recovery; do
     [[ -f "$proofs/$role.proof" ]] || die "the proof of the $role key is missing"
     proof=$(tr -d '\r' < "$proofs/$role.proof")
@@ -104,8 +110,27 @@ check_keys() {
   done
 }
 
+check_replaced() {
+  local pattern='^[0-9a-f]{64} [0-9a-f]{64}$'
+  [[ -f "$proofs/replaced.txt" ]] || return 0
+  if tr -d '\r' < "$proofs/replaced.txt" | grep -qvE "$pattern"; then die "replaced.txt is malformed"; fi
+}
+
+check_old_versions() {
+  local dir=$1 version=$2 installer="MoonlightDesktopLTS-Setup-$2.exe" primary recovery failed=0
+  check_replaced
+  [[ -f "$proofs/replaced.txt" ]] || return 0
+  while read -r primary recovery; do
+    "$root/scripts/lts/sign-release.sh" verify --pubkey "$primary" --pubkey "$recovery" --installer "$dir/$installer" \
+      --version "$version" --sig "$dir/$installer.sig" < /dev/null || failed=1
+  done < <(tr -d '\r' < "$proofs/replaced.txt")
+  [[ $failed -eq 0 ]] || die "versions with replaced keys would reject this update. Append a signature by a key that they \
+trust: sign-release.sh sign --append"
+}
+
 import_keys() {
-  local file=$1 name value role
+  local file=$1 rotate=${2:-} name value role old_primary old_recovery
+  [[ -z "$rotate" || "$rotate" == --rotate ]] || die "unknown argument: $rotate"
   local -A new=()
   [[ -f "$file" ]] || die "file not found: $file"
   if grep -q PRIVATE "$file"; then
@@ -130,13 +155,27 @@ import_keys() {
     check_proof "$role" "${new[$role]}" "${new[$role-proof]:-}"
     roles+=("$role")
   done
-  [[ ${#roles[@]} -eq 2 ]] || die "$file must hold both keys"
-  [[ "${new[primary]}" != "${new[recovery]}" ]] || die "both public keys are the same"
-  for role in "${roles[@]}"; do
-    no_key "${role^^}" || [[ "$(key "$role")" == "${new[$role]}" ]] || die "there is another $role key already"
-  done
+  if [[ -n "$rotate" ]]; then
+    [[ ${#roles[@]} -gt 0 ]] || die "$file has no keys"
+    check_keys
+    old_primary=$(key primary)
+    old_recovery=$(key recovery)
+    for role in "${roles[@]}"; do
+      if [[ "$old_primary $old_recovery $(cat "$proofs/replaced.txt" 2> /dev/null)" == *"${new[$role]}"* ]]; then
+        die "the $role key was used before"
+      fi
+    done
+  else
+    [[ ${#roles[@]} -eq 2 ]] || die "$file must hold both keys"
+    for role in "${roles[@]}"; do
+      no_key "${role^^}" || [[ "$(key "$role")" == "${new[$role]}" ]] \
+        || die "there is another $role key already. If a published version has it, use --rotate."
+    done
+  fi
+  [[ "${new[primary]:-}" != "${new[recovery]:-}" ]] || die "both public keys are the same"
 
   mkdir -p "$proofs"
+  [[ -z "$rotate" ]] || echo "$old_primary $old_recovery" >> "$proofs/replaced.txt"
   for role in "${roles[@]}"; do
     sed -i -E "s/^(inline constexpr char UPDATE_PUBKEY_${role^^}\[\] = )\"[0-9a-f]*\";/\1\"${new[$role]}\";/" "$pubkeys"
     echo "${new[$role-proof]}" > "$proofs/$role.proof"
@@ -232,10 +271,11 @@ command=${1:-}
 case "$command/$#" in
   key/1) key "$1" ;;
   check-keys/0 | check-keys/1) check_keys "$@" ;;
-  import-keys/1) import_keys "$1" ;;
+  import-keys/1 | import-keys/2) import_keys "$@" ;;
   check-files/2 | check-files/3) check_files "$@" ;;
+  check-old-versions/2) check_old_versions "$@" ;;
   check-changelog/1) changes "$1" > /dev/null ;;
   check-tag/2) check_tag "$@" ;;
   notes/2) notes "$@" ;;
-  *) sed -n '4,12p' "$0" >&2; exit 2 ;;
+  *) sed -n '4,14p' "$0" >&2; exit 2 ;;
 esac

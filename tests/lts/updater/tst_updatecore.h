@@ -29,6 +29,7 @@ private slots:
     void rejectsUnusableKeys();
     void rejectsSmallOrderKeys();
     void signatureFileFormat();
+    void keyRotation();
     void vectorFromScript();
     void embeddedKeys();
     void clearsOpenSslErrors();

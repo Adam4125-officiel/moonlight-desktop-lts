@@ -133,6 +133,34 @@ sed '/^recovery/d' "$public" > bad.txt; bad_file 'must hold both keys'
 { cat "$public"; echo "primary=$other"; } > bad.txt; bad_file 'unexpected line'
 { cat "$public"; cat 'my keys/primary-private.pem'; } > bad.txt; bad_file 'holds a private key'
 
+# Replacing one key of a published version, then both
+{ sed -n '1p; /^primary/p' "$public"; } > bad.txt
+reset_target
+reject 'the primary public key is missing' release.sh import-keys "$public" --rotate
+accept release.sh import-keys "$public"
+recovery=$(sed -n 's/^recovery=//p' "$public")
+reject 'the primary key was used before' release.sh import-keys bad.txt --rotate
+reject 'unknown argument' release.sh import-keys "$public" --force
+accept setup-keys.sh rotated --only primary
+[[ "$(names rotated)" == './primary-private.pem ./public-keys.txt ' ]] || fail "files: $(names rotated)"
+if grep -q recovery output rotated/public-keys.txt; then fail "--only primary mentions the recovery key"; fi
+new=$(sed -n 's/^primary=//p' rotated/public-keys.txt)
+reject 'must hold both keys' release.sh import-keys rotated/public-keys.txt
+accept release.sh import-keys rotated/public-keys.txt --rotate
+accept release.sh check-keys
+accept release.sh key primary; [[ "$(cat output)" == "$new" ]] || fail "the primary key was not replaced"
+accept release.sh key recovery; [[ "$(cat output)" == "$recovery" ]] || fail "the recovery key changed"
+[[ "$(cat proofs/replaced.txt)" == "$primary $recovery" ]] || fail "the old keys were not remembered"
+reject 'was used before' release.sh import-keys rotated/public-keys.txt --rotate
+reject 'was used before' release.sh import-keys "$public" --rotate
+accept release.sh import-keys traced/public-keys.txt --rotate
+[[ "$(cat proofs/replaced.txt)" == "$primary $recovery"$'\n'"$new $recovery" ]] || fail "the old keys were not remembered"
+accept setup-keys.sh spare --only recovery
+[[ "$(names spare)" == './public-keys.txt ./recovery-private.pem ' ]] || fail "files: $(names spare)"
+reject "--only needs 'primary' or 'recovery'" setup-keys.sh spare2 --only both
+echo x >> proofs/replaced.txt
+reject 'replaced.txt is malformed' release.sh check-keys
+
 if [[ $failures -gt 0 ]]; then
   echo "$failures of $count checks failed"
   exit 1

@@ -328,10 +328,16 @@ jobs:
           ./scripts/lts/release.sh notes "$LTS_VERSION" "$base" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
+      # After a key was replaced, older versions would reject an update that only the new key signed. It stays a draft,
+      # which the app ignores, until the owner has appended a signature. See docs/lts/FEATURE-updater.md.
       - name: Create the release
         run: |
           options=(--verify-tag --title "Moonlight Desktop LTS $LTS_VERSION" --notes-file "$RUNNER_TEMP/notes.md")
           [[ "$LTS_VERSION" != *-rc.* ]] || options+=(--prerelease)
+          if ! ./scripts/lts/release.sh check-old-versions "$RUNNER_TEMP/release" "$LTS_VERSION"; then
+            options+=(--draft)
+            echo "::warning::This release is a DRAFT: older versions need a signature by a key that they trust."
+          fi
           ./scripts/lts/release.sh check-tag "$GITHUB_REF_NAME" "$LTS_COMMIT"
           cd "$RUNNER_TEMP/release"
           gh release create "$GITHUB_REF_NAME" "${options[@]}" \

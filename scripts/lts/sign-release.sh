@@ -6,29 +6,36 @@
 #   sha256=<64 lowercase hex, SHA-256 of the installer>
 #   version=<X.Y.Z or X.Y.Z-rc.N>
 #   channel=<stable|rc>
-# Signature file: 128 lowercase hex characters and \n.
+# Signature file: 1 to 4 lines, each a signature of 128 lowercase hex characters and \n. The app accepts the file if one
+# of them is by a key that it trusts. --append adds a line to an existing file. That is needed after a key was replaced,
+# so that versions with the old keys can still update.
 #
 # Usage:
-#   sign-release.sh sign    --key <private.pem|-> --installer FILE --version V --out FILE.sig [--expect-pubkey HEX]
+#   sign-release.sh sign    --key <private.pem|-> --installer FILE --version V --out FILE.sig [--append] [--expect-pubkey HEX]
 #   sign-release.sh verify  --pubkey HEX [--pubkey HEX]... --installer FILE --version V --sig FILE.sig
 #   sign-release.sh pubkey  --key <private.pem|->
 #   sign-release.sh message --installer FILE --version V
 #
-# --key - reads the PEM private key from stdin. The key is never printed or written anywhere.
+# --key - reads the PEM private key from stdin, except in Git Bash. The key is never printed or written anywhere.
 # --expect-pubkey refuses to sign with any other key. The release pipeline must pass the embedded primary key.
-# Needs OpenSSL 3 or newer.
+# Needs OpenSSL 3 or newer, and nothing else from the repository.
 set +x -euo pipefail
 export LC_ALL=C
 
 die() { echo "sign-release: $*" >&2; exit 1; }
 
-usage() { sed -n '11,15p' "$0" >&2; exit 2; }
+usage() { sed -n '13,17p' "$0" >&2; exit 2; }
 
 [[ $# -gt 0 ]] || usage
 cmd=$1; shift
-key='' installer='' version='' out='' sig='' expect='' expect_given=0
+key='' installer='' version='' out='' sig='' expect='' expect_given=0 append=0
 pubkeys=()
 while [[ $# -gt 0 ]]; do
+  if [[ "$1" == --append ]]; then
+    append=1
+    shift
+    continue
+  fi
   [[ $# -ge 2 ]] || die "missing value for $1"
   case "$1" in
     --key) key=$2 ;;
@@ -78,23 +85,44 @@ write_message() {
     > "$tmp/message"
 }
 
-# The key stays in a shell variable and reaches openssl through a pipe.
+# A key from stdin stays in a shell variable and reaches openssl through a pipe. The openssl of Git for Windows doesn't
+# know /dev/stdin, so there it must be a file, which openssl reads by itself.
 load_key() {
   [[ -n "$key" ]] || die "--key is required"
   if [[ "$key" == - ]]; then
+    [[ "$OSTYPE" != msys ]] || die "--key - does not work in Git Bash, use a file"
     key_pem=$(cat)
   else
     [[ -f "$key" ]] || die "key file not found"
-    key_pem=$(cat -- "$key")
   fi
   # The DER form of an Ed25519 public key is a fixed 12-byte header and the 32 key bytes.
   local der
-  der=$(with_key pkey -pubout -outform DER 2>/dev/null | to_hex) || die "cannot read the private key"
+  der=$(with_key pkey -pubout -outform DER -in 2>/dev/null | to_hex) || die "cannot read the private key"
   [[ "$der" =~ ^302a300506032b6570032100([0-9a-f]{64})$ ]] || die "not an Ed25519 key"
   pub=${BASH_REMATCH[1]}
 }
 
-with_key() { printf '%s\n' "$key_pem" | openssl "$@" -in /dev/stdin; }
+# Runs openssl with the key file as its last argument
+with_key() {
+  if [[ "$key" == - ]]; then
+    printf '%s\n' "$key_pem" | openssl "$@" /dev/stdin
+  else
+    openssl "$@" "$key"
+  fi
+}
+
+# Reads the lines of a signature file into $signatures
+read_signatures() {
+  [[ -f "$1" ]] || die "signature file not found: '$1'"
+  mapfile -t -n 5 signatures < <(tr '\0' 'x' < "$1")
+  [[ ${#signatures[@]} -ge 1 && ${#signatures[@]} -le 4 ]] || die "malformed signature file"
+  local line
+  for line in "${signatures[@]}"; do
+    [[ "$line" =~ ^[0-9a-f]{128}$ ]] || die "malformed signature file"
+  done
+  # Also finds a missing \n at the end
+  printf '%s\n' "${signatures[@]}" | cmp -s - "$1" || die "malformed signature file"
+}
 
 verify_with() {
   [[ "$1" =~ ^[0-9a-f]{64}$ ]] || die "a public key is 64 lowercase hex characters"
@@ -114,31 +142,36 @@ case "$cmd" in
     ;;
   sign)
     [[ -n "$out" ]] || die "--out is required"
+    signatures=()
+    if [[ $append -eq 1 ]]; then
+      read_signatures "$out"
+      [[ ${#signatures[@]} -lt 4 ]] || die "the signature file has 4 signatures already"
+    fi
     write_message
     load_key
     [[ $expect_given -eq 0 || "$expect" == "$pub" ]] || die "the signing key is not the expected one"
-    printf '%s\n' "$key_pem" \
-      | openssl pkeyutl -sign -inkey /dev/stdin -rawin -in "$tmp/message" -out "$tmp/sig.bin" 2>/dev/null \
-      || die "signing failed"
+    with_key pkeyutl -sign -rawin -in "$tmp/message" -out "$tmp/sig.bin" -inkey 2>/dev/null || die "signing failed"
     verify_with "$pub" || die "the new signature does not verify"
-    to_hex < "$tmp/sig.bin" > "$tmp/sig.hex"
-    echo >> "$tmp/sig.hex"
+    sig_hex=$(to_hex < "$tmp/sig.bin")
+    # The same key and message always give the same signature
+    [[ " ${signatures[*]} " != *" $sig_hex "* ]] || die "the file has a signature by this key already"
+    printf '%s\n' "${signatures[@]}" "$sig_hex" > "$tmp/sig.hex"
     cat "$tmp/sig.hex" > "$out"
     echo "sign-release: signed $version ($channel) with key $pub" >&2
     ;;
   verify)
     [[ ${#pubkeys[@]} -gt 0 ]] || die "--pubkey is required"
-    [[ -f "$sig" ]] || die "signature file not found: '$sig'"
     write_message
-    sig_hex=$(head -c 128 -- "$sig" | tr -d '\0')
-    [[ "$sig_hex" =~ ^[0-9a-f]{128}$ ]] && printf '%s\n' "$sig_hex" | cmp -s - "$sig" \
-      || die "malformed signature file"
-    from_hex "$sig_hex" > "$tmp/sig.bin"
-    for candidate in "${pubkeys[@]}"; do
-      if verify_with "$candidate"; then
-        echo "sign-release: valid signature for $version ($channel) by key $candidate" >&2
-        exit 0
-      fi
+    read_signatures "$sig"
+    # Like in the app, one valid signature by one of the keys is enough
+    for sig_hex in "${signatures[@]}"; do
+      from_hex "$sig_hex" > "$tmp/sig.bin"
+      for candidate in "${pubkeys[@]}"; do
+        if verify_with "$candidate"; then
+          echo "sign-release: valid signature for $version ($channel) by key $candidate" >&2
+          exit 0
+        fi
+      done
     done
     die "invalid signature for $version ($channel)"
     ;;

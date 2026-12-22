@@ -500,27 +500,79 @@ void TestUpdateCore::rejectsSmallOrderKeys()
 void TestUpdateCore::signatureFileFormat()
 {
     const QByteArray hex = QByteArray(64, 'a') + QByteArray(64, '7');
-    QCOMPARE(parseUpdateSignature(hex + "\n").toHex(), hex);
+    const QByteArray line = hex + "\n";
+    const QByteArray otherLine = QByteArray(128, '0') + "\n";
+    QCOMPARE(parseUpdateSignatures(line), QList<QByteArray>({ QByteArray::fromHex(hex) }));
+    QCOMPARE(parseUpdateSignatures(line + otherLine), QList<QByteArray>({ QByteArray::fromHex(hex), QByteArray(64, '\0') }));
+    QCOMPARE(parseUpdateSignatures(line + otherLine + line + line).size(), 4);
 
     for (const QByteArray& bad : { QByteArray(), QByteArray("\n"), hex, hex + "\r\n", hex + "\n\n", " " + hex + "\n",
                                    hex + " ", hex + "a", hex + "\r", hex + '\0',
                                    hex + " \n", hex.mid(1) + "\n", hex + "aa\n", hex.toUpper() + "\n",
                                    "g" + hex.mid(1) + "\n", "\xef\xbb\xbf" + hex + "\n", "-" + hex.mid(1) + "\n",
-                                   hex.left(64) + '\0' + hex.mid(65) + "\n" }) {
-        QCOMPARE(parseUpdateSignature(bad), "");
+                                   hex.left(64) + '\0' + hex.mid(65) + "\n",
+                                   // Several lines
+                                   line.repeated(5), line + hex, line + "\n", "\n" + line, line + "\n" + line,
+                                   hex + "\r\n" + hex + "\r\n", line + "x", line + hex.mid(1) + "\n",
+                                   line + hex.toUpper() + "\n", "g" + hex.mid(1) + "\n" + line, hex + "a" + line,
+                                   hex + " " + line, line + hex.mid(1) + "\n0", line + QByteArray(129, '\0') }) {
+        QVERIFY2(parseUpdateSignatures(bad).isEmpty(), bad.constData());
     }
+}
+
+// The procedure in docs/lts/FEATURE-updater.md. 1.0.0 trusts the old keys, and 1.1.0 replaces the primary one.
+void TestUpdateCore::keyRotation()
+{
+    const TestKey oldPrimary, newPrimary, recovery, stranger;
+    struct Client { QByteArray primary; QByteArray recovery; };
+    const Client v100 { oldPrimary.publicHex(), recovery.publicHex() };
+    const Client v110 { newPrimary.publicHex(), recovery.publicHex() };
+
+    QBuffer installer;
+    installer.setData("installer");
+    QVERIFY(installer.open(QIODevice::ReadOnly));
+    const auto line = [&](const TestKey& key, const char* number) {
+        return key.sign(buildUpdateMessage(hashUpdateInstaller(installer), version(number))).toHex() + "\n";
+    };
+    const auto accepts = [&](const Client& client, const char* number, const QByteArray& file) {
+        QString error;
+        return verifyUpdate(installer, version(number), file, client.primary, client.recovery, &error);
+    };
+
+    // A release that is only signed with the new key would strand 1.0.0
+    QVERIFY(!accepts(v100, "1.1.0", line(newPrimary, "1.1.0")));
+
+    // 1.1.0 and every later version also get a signature by the recovery key. 1.0.0 may skip 1.1.0.
+    for (const char* number : { "1.1.0", "1.2.0" }) {
+        const QByteArray first = line(newPrimary, number);
+        const QByteArray second = line(recovery, number);
+        for (const QByteArray& file : { first + second, second + first }) {
+            QVERIFY(accepts(v100, number, file));
+            QVERIFY(accepts(v110, number, file));
+        }
+    }
+
+    // The old primary key is worth nothing to the new version
+    QVERIFY(!accepts(v110, "1.2.0", line(oldPrimary, "1.2.0")));
+
+    // More lines don't add up to trust, and a bad line spoils a good one
+    QVERIFY(!accepts(v110, "1.2.0", line(stranger, "1.2.0") + line(oldPrimary, "1.2.0")));
+    QVERIFY(!accepts(v110, "1.2.0", line(newPrimary, "1.1.0") + line(recovery, "1.1.0")));
+    QVERIFY(accepts(v110, "1.2.0", line(stranger, "1.2.0") + line(oldPrimary, "1.2.0") + line(stranger, "1.2.0") +
+                                       line(newPrimary, "1.2.0")));
+    QVERIFY(!accepts(v110, "1.2.0", line(newPrimary, "1.2.0") + "x\n"));
 }
 
 void TestUpdateCore::vectorFromScript()
 {
     // Made by scripts/lts/sign-release.sh and also checked by test-sign-release.sh. The private key was destroyed.
     const QByteArray key = "2fb3b7780a8468cf41f4da19142ac19d379d22a96300aa49d2a8c1406173a226";
-    const QByteArray rcSignature = parseUpdateSignature(
+    const QByteArray rcSignature = QByteArray::fromHex(
         "78e11a764103c6af8ec68c17d0e524dc92d8a3d3d0ab72fae7c67ea429b86041"
-        "8ee2e6ba355c80dfff71e35b8949809dfaf9cc7321002cb6dd4d18a2327f7d05\n");
-    const QByteArray stableSignature = parseUpdateSignature(
+        "8ee2e6ba355c80dfff71e35b8949809dfaf9cc7321002cb6dd4d18a2327f7d05");
+    const QByteArray stableSignature = QByteArray::fromHex(
         "0ad7f7379c2125bb47ebcecca78c2f71b7bd7a358cde6008c801cf6666dd3c9e"
-        "a53958f56a1fdec911548cdcebaa2eca7d6e2917626728b8141d6e8b2b3dd80d\n");
+        "a53958f56a1fdec911548cdcebaa2eca7d6e2917626728b8141d6e8b2b3dd80d");
 
     QBuffer installer;
     installer.setData("moonlight-desktop-lts updater test vector\n");

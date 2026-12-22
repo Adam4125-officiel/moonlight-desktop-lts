@@ -137,6 +137,40 @@ reject 'unexpected files' check-files release $version
 reject 'the signature is not valid' check-files release $version --signed
 write_keys '' "$other"; reject 'the primary public key is missing' check-files release $version --signed
 
+# Rotation: 1.0.0 has the old primary key, 1.1.0 a new one. 1.2.0 must suit both.
+openssl genpkey -algorithm ed25519 -out new.pem 2>/dev/null
+new=$("$scripts/sign-release.sh" pubkey --key new.pem)
+write_keys "$primary" "$other"
+make_release
+sign_with() { "$scripts/sign-release.sh" sign --key "$1" --installer "release/$setup" --version $version --out "release/$setup.sig" "${@:2}" 2>/dev/null; }
+sign_with primary.pem
+accept check-old-versions release $version
+write_keys "$new" "$other"
+echo "$primary $other" > keys/replaced.txt
+sign_with new.pem
+accept check-files release $version --signed
+reject 'versions with replaced keys would reject this update' check-old-versions release $version
+sign_with other.pem --append
+accept check-files release $version --signed
+accept check-old-versions release $version
+for pair in "$primary $other" "$new $other"; do
+  read -r trusted_primary trusted_recovery <<< "$pair"
+  "$scripts/sign-release.sh" verify --pubkey "$trusted_primary" --pubkey "$trusted_recovery" --installer "release/$setup" \
+    --version $version --sig "release/$setup.sig" 2>/dev/null || fail "a version that trusts $pair is stranded"
+done
+# A second rotation, now of the recovery key: all older pairs count, not only the last one
+openssl genpkey -algorithm ed25519 -out new2.pem 2>/dev/null
+new2=$("$scripts/sign-release.sh" pubkey --key new2.pem)
+write_keys "$new" "$new2"
+echo "$new $other" >> keys/replaced.txt
+sign_with new.pem
+reject 'would reject this update' check-old-versions release $version
+sign_with other.pem --append
+accept check-old-versions release $version
+echo "$new" >> keys/replaced.txt
+reject 'replaced.txt is malformed' check-old-versions release $version
+rm keys/replaced.txt
+
 # Changelog
 export LTS_TEST_CHANGELOG="$work/changelog.md"
 printf '%s\n' '# Changelog' '' '## Unreleased' '' '- future' '' '## 1.0.0' '' '- stable change' '' '## 1.0.0-rc.2' '' \

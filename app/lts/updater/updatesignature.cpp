@@ -81,8 +81,8 @@ bool updatesEnabled()
 bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile,
                   const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error)
 {
-    const QByteArray signature = parseUpdateSignature(signatureFile);
-    if (signature.isEmpty()) {
+    const QList<QByteArray> signatures = parseUpdateSignatures(signatureFile);
+    if (signatures.isEmpty()) {
         *error = QStringLiteral("the signature file is malformed");
         return false;
     }
@@ -93,13 +93,16 @@ bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByt
         return false;
     }
 
-    if (!verifyUpdateMessage(buildUpdateMessage(hash, version), signature, primaryKeyHex, recoveryKeyHex)) {
-        *error = QStringLiteral("the signature does not match this installer and version");
-        return false;
+    const QByteArray message = buildUpdateMessage(hash, version);
+    for (const QByteArray& signature : signatures) {
+        if (verifyUpdateMessage(message, signature, primaryKeyHex, recoveryKeyHex)) {
+            error->clear();
+            return true;
+        }
     }
 
-    error->clear();
-    return true;
+    *error = QStringLiteral("the signature does not match this installer and version");
+    return false;
 }
 
 QByteArray hashUpdateInstaller(QIODevice& installer)
@@ -126,12 +129,22 @@ QByteArray buildUpdateMessage(const QByteArray& sha256Hex, const UpdateVersion& 
            "channel=" + version.channel().toLatin1() + "\n";
 }
 
-QByteArray parseUpdateSignature(const QByteArray& signatureFile)
+QList<QByteArray> parseUpdateSignatures(const QByteArray& signatureFile)
 {
-    if (!signatureFile.endsWith('\n') || !isLowerHex(signatureFile.chopped(1), 128)) {
-        return QByteArray();
+    constexpr int k_LineSize = 129;
+    if (signatureFile.size() % k_LineSize != 0 || signatureFile.size() > 4 * k_LineSize) {
+        return {};
     }
-    return QByteArray::fromHex(signatureFile.chopped(1));
+
+    QList<QByteArray> signatures;
+    for (qsizetype start = 0; start < signatureFile.size(); start += k_LineSize) {
+        const QByteArray hex = signatureFile.mid(start, k_LineSize - 1);
+        if (!isLowerHex(hex, k_LineSize - 1) || signatureFile[start + k_LineSize - 1] != '\n') {
+            return {};
+        }
+        signatures += QByteArray::fromHex(hex);
+    }
+    return signatures;
 }
 
 QByteArray parseUpdatePublicKey(const QByteArray& hex)
