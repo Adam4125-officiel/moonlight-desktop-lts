@@ -2,6 +2,14 @@
 
 User-visible changes, newest first.
 
+## 1.0.0-rc.2
+
+- **Virtual display (Apollo hosts):** the host creates a display that fits your stream. Settings > Apollo Host Settings. Used
+  when an app starts, not when you resume one.
+- **Resolution scale factor (Apollo hosts):** the host uses a higher or lower resolution than the stream, from 50% to 200%.
+- **One-time PIN pairing (Apollo hosts):** right-click an unpaired PC and choose "Pair with one-time PIN (Apollo)". Use a long,
+  random passphrase.
+
 ## 1.0.0-rc.1
 
 - **Own identity:** installs as "Moonlight Desktop LTS" next to official Moonlight, with its own folder, settings and

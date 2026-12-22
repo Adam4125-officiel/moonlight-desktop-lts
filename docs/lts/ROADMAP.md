@@ -26,9 +26,7 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
 | `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
 The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (`run-unit-tests.bat` runs the updater's).
@@ -44,9 +42,10 @@ install folder record (`FEATURE-updater.md`).
 
 **`v1.0.0-rc.2`: the step 4 features, and the first update from inside the app.**
 
-1. Clipboard sync: independent review (running), fixes.
-2. Merge PR #5, #11, #4, #14 in this order, each with green CI. All are up to date with master as of 2026-12-22.
-3. `ci/all-unit-tests`: every suite in `tests/lts/` runs on Windows.
+1. Clipboard sync: reviewed, nothing serious. Fixes in progress.
+2. `ci/all-unit-tests`: every suite in `tests/lts/` runs on Windows. PR #11 and #14 need it: their server command tests
+   don't find SDL on Windows without it.
+3. Merge PR #11, then #14, each with green CI. (PR #5 and #4 are merged.)
 4. `version.txt`, changelog, `test-upgrade.ps1` with the published rc.1 as the old version, wiki pages for the Apollo features.
 5. Tag; the owner approves, then runs `TESTING.md` U1 to U3 and the feature tests.
 
