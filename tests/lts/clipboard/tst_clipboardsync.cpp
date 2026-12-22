@@ -1,0 +1,701 @@
+#include "clipboardsync.h"
+
+#include <QSemaphore>
+#include <QThread>
+#include <QThreadPool>
+#include <QtTest>
+
+#include <atomic>
+#include <list>
+#include <stdexcept>
+#include <vector>
+
+using Kind = LocalClip::Kind;
+using Reply = ClipboardTransport::Reply;
+using Status = ClipboardTransport::Status;
+
+namespace {
+
+const char* const NOT_FOUND = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<root status_code=\"404\"/>";
+
+// Outlives the ClipboardSync, unlike the fake below
+struct LocalState
+{
+    Kind kind = Kind::Nothing;
+    QString text;
+    quint32 sequence = 1;
+    int reads = 0;
+    int calls = 0;
+    QStringList writes;
+    bool busy = false;
+
+    void copy(const QString& newText)
+    {
+        kind = Kind::Text;
+        text = newText;
+        sequence++;
+    }
+
+    // An image, or text that a password manager excluded
+    void copyOther()
+    {
+        kind = Kind::Nothing;
+        text.clear();
+        sequence++;
+    }
+};
+
+class FakeClipboard : public LocalClipboard
+{
+public:
+    explicit FakeClipboard(LocalState& state) : m_State(state) {}
+
+    quint32 sequence() override
+    {
+        m_State.calls++;
+        return m_State.sequence;
+    }
+
+    LocalClip read(int maxLength) override
+    {
+        m_State.calls++;
+        m_State.reads++;
+        if (m_State.busy) {
+            return LocalClip();
+        }
+        const bool tooLong = m_State.text.size() > maxLength;
+        return { tooLong ? Kind::Nothing : m_State.kind, tooLong ? QString() : m_State.text, m_State.sequence };
+    }
+
+    bool write(const QString& text, quint32 expectedSequence) override
+    {
+        m_State.calls++;
+        if (m_State.busy || m_State.sequence != expectedSequence) {
+            return false;
+        }
+        m_State.copy(text);
+        m_State.writes += text;
+        return true;
+    }
+
+private:
+    LocalState& m_State;
+};
+
+// Behaves like Apollo on Windows
+class FakeHost : public ClipboardTransport
+{
+public:
+    Reply get() override
+    {
+        gets++;
+        if (throws) {
+            throw std::runtime_error("secret");
+        }
+        return getReply ? *getReply : Reply { Status::Ok, text };
+    }
+
+    Reply post(const QByteArray& body) override
+    {
+        posts += body;
+        if (throws) {
+            throw std::runtime_error("secret");
+        }
+        if (!postReply || postLands) {
+            text = body;
+            text.replace("\r\n", "\n").replace("\n", "\r\n");
+        }
+        return postReply ? *postReply : Reply { Status::Ok, QByteArray() };
+    }
+
+    QByteArray text;
+    int gets = 0;
+    QByteArrayList posts;
+    std::optional<Reply> getReply;
+    std::optional<Reply> postReply;
+    bool postLands = false;
+    bool throws = false;
+};
+
+struct Fixture
+{
+    explicit Fixture(ClipboardSync::Config config = { true, true, true })
+    {
+        sync = std::make_unique<ClipboardSync>(config, std::make_unique<FakeClipboard>(local), host,
+                                               [this]() { wakes++; },
+                                               [this](std::function<void()> job) { jobs.push_back(std::move(job)); });
+    }
+
+    // Runs one request and delivers its reply
+    void step()
+    {
+        QVERIFY(!jobs.empty());
+        const auto job = std::move(jobs.front());
+        jobs.pop_front();
+        job();
+        sync->processReplies();
+    }
+
+    void settle()
+    {
+        while (!jobs.empty()) {
+            // Never two requests at a time
+            QCOMPARE(jobs.size(), size_t(1));
+            step();
+        }
+    }
+
+    void gain()
+    {
+        sync->focusGained();
+        settle();
+    }
+
+    void lose()
+    {
+        sync->focusLost();
+        settle();
+    }
+
+    LocalState local;
+    std::shared_ptr<FakeHost> host = std::make_shared<FakeHost>();
+    std::list<std::function<void()>> jobs;
+    int wakes = 0;
+    std::unique_ptr<ClipboardSync> sync;
+};
+
+}
+
+class ClipboardSyncTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void offByDefault()
+    {
+        const ClipboardSync::Config defaults;
+        QVERIFY(!defaults.enabled && !defaults.canSend && !defaults.canFetch);
+
+        for (const auto& config : { ClipboardSync::Config {}, ClipboardSync::Config { false, true, true },
+                                    ClipboardSync::Config { true, false, false } }) {
+            Fixture f(config);
+            f.local.copy("secret");
+            f.host->text = "host";
+            f.gain();
+            f.lose();
+            f.gain();
+            QCOMPARE(f.local.reads, 0);
+            QVERIFY(f.local.writes.isEmpty());
+            QCOMPARE(f.host->gets, 0);
+            QVERIFY(f.host->posts.isEmpty());
+        }
+    }
+
+    void sendOnly()
+    {
+        Fixture f({ true, true, false });
+        f.host->text = "host";
+        f.local.copyOther();
+        f.gain();
+        f.local.copy("local");
+        f.gain();
+        f.lose();
+        QCOMPARE(f.host->posts, QByteArrayList { "local" });
+        QCOMPARE(f.host->gets, 0);
+    }
+
+    void fetchOnly()
+    {
+        Fixture f({ true, false, true });
+        f.local.copy("local");
+        f.gain();
+        f.host->text = "host";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "host" });
+        QCOMPARE(f.local.reads, 0);
+        QVERIFY(f.host->posts.isEmpty());
+    }
+
+    void noEcho()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { "one" });
+
+        // Our own text comes back
+        f.lose();
+        f.gain();
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.host->posts.size(), 1);
+
+        // The host's text is not sent back
+        f.host->text = "two";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "two" });
+        for (int i = 0; i < 3; i++) {
+            f.gain();
+            f.lose();
+        }
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.local.writes.size(), 1);
+
+        // Not even if a clipboard tool rewrites it
+        f.local.copy("two");
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+    }
+
+    void sameTextAgainAfterHostChanged()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.gain();
+        f.host->text = "two";
+        f.lose();
+        f.local.copy("one");
+        f.gain();
+        QCOMPARE(f.host->posts, (QByteArrayList { "one", "one" }));
+
+        // The host's clipboard is unknown when the fetch fails or finds no text
+        for (const auto& reply : { Reply { Status::Failed, {} }, Reply { Status::Ok, {} } }) {
+            f.host->posts.clear();
+            f.host->getReply = reply;
+            f.lose();
+            f.local.copy("one");
+            f.gain();
+            QCOMPARE(f.host->posts, QByteArrayList { "one" });
+        }
+    }
+
+    void copiesWithoutFocusAreNotSent()
+    {
+        Fixture f;
+        f.gain();
+        f.lose();
+        f.local.copy("secret");
+        f.lose();
+        QCOMPARE(f.local.reads, 1);
+        QVERIFY(f.host->posts.isEmpty());
+
+        // Nor by a send that was waiting for another request
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.local.copy("secret");
+        f.settle();
+        QCOMPARE(f.host->posts, QByteArrayList { "one" });
+        QCOMPARE(f.local.text, QString("secret"));
+    }
+
+    void oldHostTextIsNotApplied()
+    {
+        Fixture f;
+        f.host->text = "old";
+        f.local.copyOther();
+        f.gain();
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+
+        f.host->text = "new";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "new" });
+    }
+
+    void emptyHostClipboard()
+    {
+        // No text at the start still counts as a known state
+        Fixture f;
+        f.local.copyOther();
+        f.gain();
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+        f.host->text = "text";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "text" });
+
+        // An image on the host, or a busy clipboard
+        for (const QByteArray& nothing : { QByteArray(), QByteArray("\0", 1), QByteArray("\xEF\xBB\xBF") }) {
+            f.local.copyOther();
+            f.host->text = nothing;
+            f.lose();
+            f.host->text = "text";
+            f.lose();
+            QCOMPARE(f.local.writes.size(), 1);
+        }
+    }
+
+    void nothingToSend()
+    {
+        Fixture f;
+        f.local.copyOther();
+        f.gain();
+        f.local.copy("");
+        f.gain();
+        f.local.copy(QString(QChar(u'\0')) + "hidden");
+        f.gain();
+        QVERIFY(f.host->posts.isEmpty());
+
+        // The clipboard isn't read again until it changes
+        QCOMPARE(f.local.reads, 3);
+        f.gain();
+        QCOMPARE(f.local.reads, 3);
+    }
+
+    void busyLocalClipboard()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.local.busy = true;
+        f.gain();
+        QVERIFY(f.host->posts.isEmpty());
+        f.local.busy = false;
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { "one" });
+
+        f.host->text = "two";
+        f.local.busy = true;
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+        f.local.busy = false;
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "two" });
+    }
+
+    void lineEnds()
+    {
+        Fixture f;
+        f.local.copy("a\r\nb\nc\rd\r\r\n");
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { "a\nb\nc\rd\n" });
+        QCOMPARE(f.host->text, QByteArray("a\r\nb\r\nc\rd\r\n"));
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+
+        // The same text with other line ends is the same
+        f.host->text = "a\nb\nc\rd\n";
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+
+        f.host->text = "x\ny\r\nz";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "x\r\ny\r\nz" });
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+    }
+
+    void trailingNuls()
+    {
+        Fixture f;
+        f.local.copy(QString("one") + QChar(u'\0') + QChar(u'\0'));
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { "one" });
+        f.host->text = QByteArray("one\0", 4);
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+        f.host->text = QByteArray("two\0\0", 5);
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "two" });
+    }
+
+    void unicode()
+    {
+        const QString text = QString::fromUtf8("h\u00E9 \u65E5\u672C e\u0301 \U0001F600\U0001F468\u200D\U0001F469 \uFFFE");
+        Fixture f;
+        f.local.copy(text);
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { text.toUtf8() });
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+        f.host->text = "\xF0\x9F\x98\x80";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { QString::fromUcs4(U"\U0001F600") });
+
+        // Half a surrogate pair becomes a replacement character, once and for all
+        f.local.copy(QString("a") + QChar(0xD83D) + "b");
+        f.gain();
+        QCOMPARE(f.host->posts.last(), QByteArray("a\xEF\xBF\xBD" "b"));
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+
+        // A byte order mark doesn't look like a change
+        f.local.copy(QString(QChar(0xFEFF)) + "bom");
+        f.gain();
+        f.host->text = "\xEF\xBB\xBF" "bom";
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+    }
+
+    void invalidUtf8()
+    {
+        for (const char* bytes : { "a\xFF", "a\xF0\x9F\x98", "\xED\xA0\x80", "\xC0\x80" }) {
+            Fixture f;
+            f.gain();
+            f.host->text = bytes;
+            f.lose();
+            QVERIFY(f.local.writes.isEmpty());
+        }
+    }
+
+    void sizeLimits()
+    {
+        constexpr int MAX = ClipboardSync::MAX_TEXT_BYTES;
+        const QString euro = QString::fromUtf8("\u20AC"); // 3 bytes
+        const QString full = euro.repeated(MAX / 3) + QString(MAX % 3, 'x');
+
+        Fixture f;
+        f.local.copy(full);
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.host->posts.last().size(), MAX);
+        f.local.copy(full + 'x');
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+
+        // Line ends count once, whatever they look like
+        f.local.copy(QString("\r\n").repeated(MAX));
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 2);
+        f.local.copy(QString("\r\n").repeated(MAX) + 'x');
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 2);
+
+        f.host->text = QByteArray(MAX, 'y');
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+        f.host->text = QByteArray(MAX + 1, 'y');
+        f.lose();
+        f.host->text = QByteArray(3 * MAX, 'y');
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+        f.host->text = QByteArray("\r\n").repeated(MAX);
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 2);
+    }
+
+    void failedSendIsRepeated()
+    {
+        for (int i = 0; i < 2; i++) {
+            Fixture f;
+            f.local.copy("one");
+            f.host->text = "old";
+            f.host->throws = i == 0;
+            if (i == 1) {
+                f.host->postReply = Reply { Status::Failed, {} };
+            }
+            f.gain();
+            QCOMPARE(f.host->posts.size(), 1);
+
+            // The host's old text doesn't replace the new one
+            f.host->throws = false;
+            f.host->postReply.reset();
+            f.lose();
+            QVERIFY(f.local.writes.isEmpty());
+            f.gain();
+            QCOMPARE(f.host->posts, (QByteArrayList { "one", "one" }));
+        }
+    }
+
+    void sendTimesOutButArrives()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.gain();
+        f.local.copy("two");
+        f.host->postReply = Reply { Status::Failed, {} };
+        f.host->postLands = true;
+        f.gain();
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+        f.gain();
+        QCOMPARE(f.host->posts, (QByteArrayList { "one", "two" }));
+    }
+
+    void deniedDirectionStops()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.host->postReply = Reply { Status::Denied, {} };
+        f.gain();
+        f.local.copy("two");
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.local.reads, 1);
+        f.host->text = "host";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "host" });
+
+        f.host->getReply = Reply { Status::Denied, {} };
+        f.lose();
+        const int gets = f.host->gets;
+        f.lose();
+        QCOMPARE(f.host->gets, gets);
+    }
+
+    void errorDocumentWithHttp200()
+    {
+        // From a host that doesn't know the request. Nothing more is sent to it.
+        Fixture f;
+        f.local.copy("one");
+        f.host->postReply = Reply { Status::Ok, NOT_FOUND };
+        f.gain();
+        const int calls = f.local.calls;
+        f.local.copy("two");
+        f.gain();
+        f.lose();
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.host->gets, 0);
+        QCOMPARE(f.local.calls, calls);
+
+        // Not taken for the host's text
+        Fixture g;
+        g.gain();
+        g.host->text = NOT_FOUND;
+        g.lose();
+        g.host->text = "<root status_code=\"401\" query=\"/\" status_message=\"The client is not authorized.\"/>\n";
+        g.lose();
+        QVERIFY(g.local.writes.isEmpty());
+
+        // Other markup is text
+        const QStringList markup { "<root><a/></root>", "<html>", "<", "<root status_code=\"200\"/>" };
+        for (const QString& text : markup) {
+            g.host->text = text.toUtf8();
+            g.lose();
+        }
+        QCOMPARE(g.local.writes, markup);
+    }
+
+    void localCopyDuringFetchWins()
+    {
+        Fixture f;
+        f.gain();
+        f.host->text = "host";
+        f.sync->focusLost();
+        f.local.copy("local");
+        f.settle();
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.local.text, QString("local"));
+        f.gain();
+        QCOMPARE(f.host->posts, QByteArrayList { "local" });
+        f.lose();
+        QVERIFY(f.local.writes.isEmpty());
+    }
+
+    void quickFocusChanges()
+    {
+        // The fetch waits for the send, or it would bring back the old text
+        Fixture f;
+        f.gain();
+        f.host->text = "old";
+        f.local.copy("new");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        QCOMPARE(f.jobs.size(), size_t(1));
+        f.settle();
+        QCOMPARE(f.host->posts, QByteArrayList { "new" });
+        QVERIFY(f.local.writes.isEmpty());
+
+        // Many changes don't pile up
+        const int gets = f.host->gets;
+        for (int i = 0; i < 20; i++) {
+            f.sync->focusGained();
+            f.sync->focusLost();
+        }
+        f.settle();
+        QVERIFY(f.host->gets - gets <= 2);
+    }
+
+    void lateReplies()
+    {
+        for (const bool fetch : { false, true }) {
+            // After the request, before the reply is processed
+            Fixture f;
+            f.local.copy("one");
+            if (fetch) {
+                f.gain();
+                f.host->text = "host";
+                f.sync->focusLost();
+            }
+            else {
+                f.sync->focusGained();
+            }
+            const int wakes = f.wakes;
+            const auto job = f.jobs.front();
+            job();
+            QCOMPARE(f.wakes, wakes + 1);
+            const int calls = f.local.calls;
+            f.sync.reset();
+            QCOMPARE(f.local.calls, calls);
+
+            // Before the request starts
+            const int requests = f.host->gets + f.host->posts.size();
+            job();
+            QCOMPARE(f.host->gets + f.host->posts.size(), requests);
+            QCOMPARE(f.wakes, wakes + 1);
+            QCOMPARE(f.local.calls, calls);
+        }
+    }
+
+    void spuriousWake()
+    {
+        Fixture f;
+        f.sync->processReplies();
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->processReplies();
+        QCOMPARE(f.jobs.size(), size_t(1));
+        f.settle();
+        f.sync->processReplies();
+        QCOMPARE(f.host->posts.size(), 1);
+    }
+
+    // With the real thread pool, and a request that is still running when the stream ends
+    void threads()
+    {
+        struct SlowHost : ClipboardTransport
+        {
+            Reply get() override { return {}; }
+            Reply post(const QByteArray&) override
+            {
+                thread = QThread::currentThread();
+                started.release();
+                proceed.acquire();
+                return { Status::Ok, {} };
+            }
+            std::atomic<QThread*> thread { nullptr };
+            QSemaphore started, proceed;
+        };
+
+        for (const bool endStream : { false, true }) {
+            LocalState local;
+            local.copy("one");
+            auto host = std::make_shared<SlowHost>();
+            QSemaphore wakes;
+            auto sync = std::make_unique<ClipboardSync>(ClipboardSync::Config { true, true, true },
+                                                        std::make_unique<FakeClipboard>(local), host,
+                                                        [&wakes]() { wakes.release(); });
+            sync->focusGained();
+            QVERIFY(host->started.tryAcquire(1, 5000));
+            QVERIFY(host->thread != QThread::currentThread());
+
+            if (endStream) {
+                // Returns although the request is still blocked
+                sync.reset();
+                host->proceed.release();
+                QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+                QCOMPARE(wakes.available(), 0);
+            }
+            else {
+                host->proceed.release();
+                QVERIFY(wakes.tryAcquire(1, 5000));
+                sync->processReplies();
+                QCOMPARE(local.reads, 1);
+            }
+        }
+    }
+};
+
+QTEST_GUILESS_MAIN(ClipboardSyncTest)
+#include "tst_clipboardsync.moc"
