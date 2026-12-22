@@ -18,6 +18,8 @@ git fetch upstream
 2. In this repo, branch `sync/<short-sha>`, `git merge <upstream commit>`. Prefer a release tag once one contains our base.
 3. Conflicts: keep upstream's version and re-apply our `moonlight-lts:` hooks (`git grep -n "moonlight-lts:"`).
 4. Look for new workflow triggers, new uses of the upstream organization name, and new `moonlight-stream.org` update URLs.
+   New fields shown from a host must go through `HostText::plain()` (`app/lts/hosttext/`).
+   Box art paths must use `BoxArtFolder` (`app/lts/boxart/`).
    Also check our window title in `session.cpp` and the install folder search in `Bundle.wxs`.
 5. PR, green CI, merge commit. Update the base in `ROADMAP.md` and `CHANGELOG.md`.
 

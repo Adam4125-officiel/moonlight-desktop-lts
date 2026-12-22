@@ -1,4 +1,5 @@
 #include "nvapp.h"
+#include "lts/hosttext/hosttext.h" // moonlight-lts:
 
 #define SER_APPNAME "name"
 #define SER_APPID "id"
@@ -9,7 +10,7 @@
 
 NvApp::NvApp(QSettings& settings)
 {
-    name = settings.value(SER_APPNAME).toString();
+    name = HostText::plain(settings.value(SER_APPNAME).toString()); // moonlight-lts:
     id = settings.value(SER_APPID).toInt();
     hdrSupported = settings.value(SER_APPHDR).toBool();
     isAppCollectorGame = settings.value(SER_APPCOLLECTOR).toBool();

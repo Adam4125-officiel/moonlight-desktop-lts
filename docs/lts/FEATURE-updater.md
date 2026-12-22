@@ -1,6 +1,6 @@
 # Signed updater
 
-Status: designed 2026-12-22, not implemented.
+Status: core finished 2026-12-22 (tested on Linux), integration in progress.
 
 ## Behavior
 
@@ -42,7 +42,8 @@ Status: designed 2026-12-22, not implemented.
 - Strict tags only: `vX.Y.Z` or `vX.Y.Z-rc.N`, no leading zeros, N from 1 to 98, bounded number size. Highest eligible
   version wins, whatever order the API returns. Never offer the same or a lower version. Skip drafts.
 - A release needs exactly one installer and one signature with the expected names, under this repo's
-  `releases/download/` URL. HTTPS only, including redirects. Size caps: API reply 4 MB, signature 1 KB, installer 300 MB.
+  `releases/download/` URL. HTTPS only, including redirects:
+  first request to `api.github.com` or `github.com`, redirects only to GitHub's own hosts. Size caps: API reply 4 MB, signature 1 KB, installer 300 MB.
   Stalled transfers time out.
 - Download into a new randomly named directory under the user's temp folder, not the app data folder: the MSI deletes that
   one when the old version is removed.
@@ -58,6 +59,8 @@ Status: designed 2026-12-22, not implemented.
 
 - Doesn't protect against a takeover of the owner's GitHub account, or malware already running as administrator.
 - No Authenticode signature: Windows shows "unknown publisher" in the administrator prompt.
+- Networks that need a proxy can't update: Moonlight disables proxies.
+- The recovery key only works while a valid primary key is embedded.
 - No automatic rollback. The installer refuses downgrades (exit code 1638), so going back means uninstalling first.
 
 ## Release assets (frozen at `v1.0.0-rc.1`)
