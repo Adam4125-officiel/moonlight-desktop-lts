@@ -156,6 +156,9 @@ public:
     Q_PROPERTY(bool keepAwake MEMBER keepAwake NOTIFY keepAwakeChanged)
     Q_PROPERTY(CaptureSysKeysMode captureSysKeysMode MEMBER captureSysKeysMode NOTIFY captureSysKeysModeChanged)
     Q_PROPERTY(Language language MEMBER language NOTIFY languageChanged);
+    // moonlight-lts: only used with Apollo hosts
+    Q_PROPERTY(bool apolloVirtualDisplay MEMBER apolloVirtualDisplay NOTIFY apolloVirtualDisplayChanged)
+    Q_PROPERTY(int apolloScaleFactor MEMBER apolloScaleFactor NOTIFY apolloScaleFactorChanged)
 
     Q_INVOKABLE bool retranslate();
 
@@ -199,6 +202,8 @@ public:
     Language language;
     CaptureSysKeysMode captureSysKeysMode;
     RendererSelection rendererSelection;
+    bool apolloVirtualDisplay; // moonlight-lts
+    int apolloScaleFactor; // moonlight-lts
 
 signals:
     void displayModeChanged();
@@ -237,6 +242,8 @@ signals:
     void keepAwakeChanged();
     void languageChanged();
     void rendererSelectionChanged();
+    void apolloVirtualDisplayChanged(); // moonlight-lts
+    void apolloScaleFactorChanged(); // moonlight-lts
 
 private:
     explicit StreamingPreferences(QQmlEngine *qmlEngine);

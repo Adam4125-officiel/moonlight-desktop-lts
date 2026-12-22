@@ -1,5 +1,6 @@
 #include "streamingpreferences.h"
 #include "utils.h"
+#include "lts/apollo/apollolaunch.h" // moonlight-lts
 
 #include <QSettings>
 #include <QTranslator>
@@ -52,6 +53,8 @@
 #define SER_KEEPAWAKE "keepawake"
 #define SER_LANGUAGE "language"
 #define SER_RENDERER "renderer"
+#define SER_APOLLO_VIRTUALDISPLAY "apollovirtualdisplay" // moonlight-lts
+#define SER_APOLLO_SCALEFACTOR "apolloscalefactor" // moonlight-lts
 
 #define CURRENT_DEFAULT_VER 2
 
@@ -171,6 +174,10 @@ void StreamingPreferences::reload()
                                                                                                                  : UIDisplayMode::UI_MAXIMIZED)).toInt());
     language = static_cast<Language>(settings.value(SER_LANGUAGE,
                                                     static_cast<int>(Language::LANG_AUTO)).toInt());
+    // moonlight-lts
+    apolloVirtualDisplay = settings.value(SER_APOLLO_VIRTUALDISPLAY, false).toBool();
+    apolloScaleFactor = ApolloLaunch::validateScaleFactor(settings.value(SER_APOLLO_SCALEFACTOR,
+                                                                         ApolloLaunch::DEFAULT_SCALE_FACTOR).toInt());
 
 
     // Perform default settings updates as required based on last default version
@@ -362,6 +369,9 @@ void StreamingPreferences::save()
     settings.setValue(SER_SWAPFACEBUTTONS, swapFaceButtons);
     settings.setValue(SER_CAPTURESYSKEYS, captureSysKeysMode);
     settings.setValue(SER_KEEPAWAKE, keepAwake);
+    // moonlight-lts
+    settings.setValue(SER_APOLLO_VIRTUALDISPLAY, apolloVirtualDisplay);
+    settings.setValue(SER_APOLLO_SCALEFACTOR, apolloScaleFactor);
 }
 
 int StreamingPreferences::getDefaultBitrate(int width, int height, int fps, bool yuv444)

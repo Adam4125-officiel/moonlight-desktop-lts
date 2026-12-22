@@ -240,6 +240,7 @@ NvComputer::NvComputer(NvHTTP& http, QString serverInfo)
     this->activeAddress = http.address();
     this->state = NvComputer::CS_ONLINE;
     this->isSupportedServerVersion = CompatFetcher::isGfeVersionSupported(this->gfeVersion);
+    this->apolloHost = ApolloHost::fromServerInfo(serverInfo, http.isServerInfoOverHttps()); // moonlight-lts
 }
 
 bool NvComputer::wake() const
@@ -603,6 +604,11 @@ bool NvComputer::update(const NvComputer& that)
     ASSIGN_IF_CHANGED(gpuModel);
     ASSIGN_IF_CHANGED_AND_NONNULL(serverCert);
     ASSIGN_IF_CHANGED_AND_NONEMPTY(displayModes);
+
+    // moonlight-lts: keeps what we learned over HTTPS when the new reply came over HTTP
+    if (this->apolloHost.update(that.apolloHost)) {
+        changed = true;
+    }
 
     if (!that.appList.isEmpty()) {
         // updateAppList() handles merging client-side attributes

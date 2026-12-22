@@ -15,7 +15,8 @@ public:
                 hdrSupported == other.hdrSupported &&
                 isAppCollectorGame == other.isAppCollectorGame &&
                 hidden == other.hidden &&
-                directLaunch == other.directLaunch;
+                directLaunch == other.directLaunch &&
+                apolloUuid == other.apolloUuid; // moonlight-lts
     }
 
     bool operator!=(const NvApp& other) const
@@ -39,6 +40,7 @@ public:
     bool isAppCollectorGame = false;
     bool hidden = false;
     bool directLaunch = false;
+    QString apolloUuid; // moonlight-lts: empty on other hosts. Not saved, the next app list has it again.
 };
 
 Q_DECLARE_METATYPE(NvApp)
