@@ -1,4 +1,5 @@
 #include "apollohost.h"
+#include "apollolaunch.h"
 
 #include <QtTest>
 
@@ -241,6 +242,64 @@ private slots:
                                  "8902CB19-674A-403D-A587-41B092E900BA&x=1", "8902CB190674A-403D-A587-41B092E900BA",
                                  "--------------------------------------"}) {
             QVERIFY(ApolloHost::validateAppUuid(uuid).isEmpty());
+        }
+    }
+
+    // NvHTTP::startApp() appends queryParameters() to upstream's query, so empty means unchanged
+    void launchQueryIsUnchangedForOtherHosts()
+    {
+        const QString uuid = "8902CB19-674A-403D-A587-41B092E900BA";
+        const ApolloLaunch::Options options {true, 150};
+        for (const ApolloHost& host : {ApolloHost(), https(""), http(""), http(ALL_FIELDS),
+                                       https("<Permission>-1</Permission><VirtualDisplayCapable>true</VirtualDisplayCapable>")}) {
+            QVERIFY(ApolloLaunch::queryParameters(host, options, uuid).isEmpty());
+            QVERIFY(ApolloLaunch::queryParameters(host, {}, uuid).isEmpty());
+            QVERIFY(ApolloLaunch::checkSupport(host, options) == ApolloLaunch::Support::NotApplicable);
+        }
+    }
+
+    void launchQueryForApollo()
+    {
+        const QString uuid = "8902CB19-674A-403D-A587-41B092E900BA";
+        const ApolloHost host = https(ALL_FIELDS);
+        QCOMPARE(ApolloLaunch::queryParameters(host, {}, uuid),
+                 "&virtualDisplay=0&scaleFactor=100&appuuid=" + uuid);
+        QCOMPARE(ApolloLaunch::queryParameters(host, {true, 150}, uuid),
+                 "&virtualDisplay=1&scaleFactor=150&appuuid=" + uuid);
+        // The host may use a virtual display on its own
+        QCOMPARE(ApolloLaunch::queryParameters(host, {false, 50}, uuid),
+                 "&virtualDisplay=0&scaleFactor=50&appuuid=" + uuid);
+        // No app list since the app was started
+        QCOMPARE(ApolloLaunch::queryParameters(host, {}, QString()), QString("&virtualDisplay=0&scaleFactor=100"));
+        QCOMPARE(ApolloLaunch::queryParameters(host, {}, "x&virtualDisplay=1"), QString("&virtualDisplay=0&scaleFactor=100"));
+    }
+
+    void launchOptionsTheHostCannotDo()
+    {
+        using ApolloLaunch::Support;
+        const ApolloHost notCapable = https("<Permission>1</Permission><VirtualDisplayDriverReady>true</VirtualDisplayDriverReady>");
+        const ApolloHost notReady = https("<Permission>1</Permission><VirtualDisplayCapable>true</VirtualDisplayCapable>"
+                                          "<VirtualDisplayDriverReady>false</VirtualDisplayDriverReady>");
+        for (const ApolloLaunch::Options& options : {ApolloLaunch::Options {true, 100}, ApolloLaunch::Options {false, 150}}) {
+            QVERIFY(ApolloLaunch::checkSupport(notCapable, options) == Support::NotCapable);
+            QVERIFY(ApolloLaunch::checkSupport(notReady, options) == Support::DriverNotReady);
+            QVERIFY(ApolloLaunch::checkSupport(https(ALL_FIELDS), options) == Support::Available);
+            QCOMPARE(ApolloLaunch::queryParameters(notCapable, options, QString()), QString("&virtualDisplay=0&scaleFactor=100"));
+            QCOMPARE(ApolloLaunch::queryParameters(notReady, options, QString()), QString("&virtualDisplay=0&scaleFactor=100"));
+        }
+        // Nothing to warn about with the default settings
+        QVERIFY(ApolloLaunch::checkSupport(notReady, {}) == Support::NotApplicable);
+    }
+
+    void scaleFactorRange()
+    {
+        for (int value : {20, 100, 133, 200}) {
+            QCOMPARE(ApolloLaunch::validateScaleFactor(value), value);
+        }
+        for (int value : {-1, 0, 19, 201, 2147483647}) {
+            QCOMPARE(ApolloLaunch::validateScaleFactor(value), 100);
+            QCOMPARE(ApolloLaunch::queryParameters(https(ALL_FIELDS), {true, value}, QString()),
+                     QString("&virtualDisplay=1&scaleFactor=100"));
         }
     }
 };

@@ -2,6 +2,7 @@
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
+#include "lts/apollo/apollolaunch.h" // moonlight-lts
 
 #include <Limelight.h>
 #include "SDL_compat.h"
@@ -1018,6 +1019,21 @@ bool Session::validateLaunch(SDL_Window* testWindow)
         emitLaunchWarning(tr("Your settings selection to force software decoding may cause poor streaming performance."));
     }
 
+    // moonlight-lts: these settings have no effect when resuming a running app, so don't warn about them then
+    if (m_Computer->currentGameId == 0) {
+        switch (ApolloLaunch::checkSupport(m_Computer->copyApolloHost(),
+                                           { m_Preferences->apolloVirtualDisplay, m_Preferences->apolloScaleFactor })) {
+        case ApolloLaunch::Support::NotCapable:
+            emitLaunchWarning(tr("Your host PC doesn't support virtual displays. Your virtual display and scale factor settings will be ignored."));
+            break;
+        case ApolloLaunch::Support::DriverNotReady:
+            emitLaunchWarning(tr("The virtual display driver on your host PC isn't ready. Your virtual display and scale factor settings will be ignored."));
+            break;
+        default:
+            break;
+        }
+    }
+
     if (m_SupportedVideoFormats & VIDEO_FORMAT_MASK_AV1) {
         if (m_SupportedVideoFormats.maskByServerCodecModes(m_Computer->serverCodecModeSupport & SCM_MASK_AV1) == 0) {
             if (m_Preferences->videoCodecConfig == StreamingPreferences::VCC_FORCE_AV1) {
@@ -1706,7 +1722,11 @@ bool Session::startConnectionAsync()
                       m_Preferences->playAudioOnHost,
                       m_InputHandler->getAttachedGamepadMask(),
                       !m_Preferences->multiController,
-                      rtspSessionUrl);
+                      rtspSessionUrl,
+                      // moonlight-lts: empty for hosts other than Apollo
+                      ApolloLaunch::queryParameters(m_Computer->copyApolloHost(),
+                                                    { m_Preferences->apolloVirtualDisplay, m_Preferences->apolloScaleFactor },
+                                                    m_App.apolloUuid));
     } catch (const GfeHttpResponseException& e) {
         emit displayLaunchError(tr("Host returned error: %1").arg(e.toQString()));
         return false;

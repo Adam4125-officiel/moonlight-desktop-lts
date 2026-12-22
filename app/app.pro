@@ -207,8 +207,8 @@ SOURCES += \
     wm.cpp
 
 # moonlight-lts: Apollo host support
-SOURCES += lts/apollo/apollohost.cpp
-HEADERS += lts/apollo/apollohost.h
+SOURCES += lts/apollo/apollohost.cpp lts/apollo/apollolaunch.cpp
+HEADERS += lts/apollo/apollohost.h lts/apollo/apollolaunch.h
 
 HEADERS += \
     SDL_compat.h \

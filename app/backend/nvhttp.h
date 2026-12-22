@@ -186,7 +186,8 @@ public:
              bool localAudio,
              int gamepadMask,
              bool persistGameControllersOnDisconnect,
-             QString& rtspSessionUrl);
+             QString& rtspSessionUrl,
+             QString apolloParameters = QString()); // moonlight-lts: see ApolloLaunch::queryParameters()
 
     QVector<NvApp>
     getAppList();

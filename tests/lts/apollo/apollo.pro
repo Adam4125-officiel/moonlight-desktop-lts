@@ -9,5 +9,5 @@ TARGET = apollotests
 APOLLO = $$PWD/../../../app/lts/apollo
 INCLUDEPATH += $$APOLLO
 
-HEADERS += $$APOLLO/apollohost.h
-SOURCES += $$APOLLO/apollohost.cpp tst_apollo.cpp
+HEADERS += $$APOLLO/apollohost.h $$APOLLO/apollolaunch.h
+SOURCES += $$APOLLO/apollohost.cpp $$APOLLO/apollolaunch.cpp tst_apollo.cpp
