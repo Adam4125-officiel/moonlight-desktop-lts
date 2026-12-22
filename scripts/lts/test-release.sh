@@ -27,8 +27,17 @@ reject() {
   fi
 }
 
-# Keys
+# Keys. Importing them is tested by test-setup-keys.sh.
 export LTS_TEST_PUBKEYS="$work/updatepubkeys.h"
+export LTS_TEST_PROOFS="$work/keys"
+mkdir keys
+write_proof() {
+  local role=$1 pem=$2 text=$3
+  printf '%b' "$text" > proof.txt
+  openssl pkeyutl -sign -inkey "$pem" -rawin -in proof.txt | od -An -v -tx1 | tr -d ' \n' > "keys/$role.proof"
+  echo >> "keys/$role.proof"
+}
+proof_text() { echo "moonlight-desktop-lts-update-key-proof-v1\nrole=$1\npubkey=$2\n"; }
 write_keys() {
   sed -e "s/\(UPDATE_PUBKEY_PRIMARY\[\] = \)\"[^\"]*\"/\1\"$1\"/" -e "s/\(UPDATE_PUBKEY_RECOVERY\[\] = \)\"[^\"]*\"/\1\"$2\"/" \
     "$scripts/../../app/lts/updater/updatepubkeys.h" > updatepubkeys.h
@@ -38,8 +47,48 @@ openssl genpkey -algorithm ed25519 -out other.pem 2>/dev/null
 primary=$("$scripts/sign-release.sh" pubkey --key primary.pem)
 other=$("$scripts/sign-release.sh" pubkey --key other.pem)
 
+write_keys '' ''
+accept check-keys --allow-none
+reject 'the primary public key is missing' check-keys
+reject 'unknown argument' check-keys --allow
+write_keys "$primary" ''; reject 'the recovery public key is missing' check-keys --allow-none
+write_keys '' "$other"; reject 'the primary public key is missing' check-keys --allow-none
+
 write_keys "$primary" "$other"
+reject 'the proof of the primary key is missing' check-keys
+write_proof primary primary.pem "$(proof_text primary "$primary")"
+reject 'the proof of the recovery key is missing' check-keys --allow-none
+write_proof recovery other.pem "$(proof_text recovery "$other")"
 accept check-keys
+accept check-keys --allow-none
+cp -r keys good-keys
+
+# Proofs that don't prove this key in this role
+bad_proof() { reject "the proof of the primary key is $1" check-keys; cp good-keys/* keys; }
+write_proof primary other.pem "$(proof_text primary "$primary")"; bad_proof 'not valid'
+write_proof primary primary.pem "$(proof_text recovery "$primary")"; bad_proof 'not valid'
+write_proof primary primary.pem "$(proof_text primary "$other")"; bad_proof 'not valid'
+write_proof primary primary.pem "$(proof_text primary "$primary")x"; bad_proof 'not valid'
+write_proof primary primary.pem "moonlight-desktop-lts-update-sig-v1\nrole=primary\npubkey=$primary\n"; bad_proof 'not valid'
+: > keys/primary.proof; bad_proof malformed
+echo "$(cat good-keys/primary.proof)0" > keys/primary.proof; bad_proof malformed
+write_keys "$other" "$primary"; reject 'the proof of the primary key is not valid' check-keys
+write_keys "$primary" "$other"
+
+# Exactly the keys that the app rejects, from its own test
+mapfile -t unsafe < <(sed -n '/::rejectsSmallOrderKeys()/,/^    };/p' "$scripts/../../tests/lts/updater/tst_updatecore.cpp" \
+  | grep -oE '[0-9a-f]{64}')
+[[ ${#unsafe[@]} -eq 14 ]] || fail "found ${#unsafe[@]} unsafe keys in tst_updatecore.cpp instead of 14"
+for key in "${unsafe[@]}"; do
+  write_keys "$key" "$other"; reject 'the primary public key is malformed or unsafe' check-keys
+  write_keys "$primary" "$key"; reject 'the recovery public key is malformed or unsafe' check-keys --allow-none
+done
+f58=$(printf 'f%.0s' {1..58})
+for key in "ebff${f58}7f" "ebff${f58}ff" "02$(printf '%062d' 0)" "ed${f58}fe7f" "edfe${f58}7f"; do
+  write_keys "$key" "$other"; accept key primary
+done
+write_keys "$primary" "$other"
+
 accept key primary
 [[ "$(cat output)" == "$primary" ]] || fail "wrong primary key"
 accept key recovery

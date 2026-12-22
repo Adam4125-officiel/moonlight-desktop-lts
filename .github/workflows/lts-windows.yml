@@ -29,9 +29,9 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # Every build checks keys that are there, so that a mistake shows up long before a tag. Tags need them.
       - name: Check the public keys of the updater
-        if: startsWith(github.ref, 'refs/tags/')
-        run: ./scripts/lts/release.sh check-keys
+        run: ./scripts/lts/release.sh check-keys ${{ !startsWith(github.ref, 'refs/tags/') && '--allow-none' || '' }}
 
       - name: Check the changelog
         if: startsWith(github.ref, 'refs/tags/')
@@ -42,6 +42,9 @@ jobs:
 
       - name: Test the release script
         run: ./scripts/lts/test-release.sh
+
+      - name: Test the key setup
+        run: ./scripts/lts/test-setup-keys.sh
 
   build:
     needs: checks
@@ -81,6 +84,15 @@ jobs:
           $commit = & git rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { exit 1 }
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "commit=$commit`nversion=$version`nmsi_version=$msiVersion`n")
+
+      # The owner runs these scripts in Git Bash, which has other tools than Linux
+      - name: Test the scripts for the owner in Git Bash
+        shell: bash
+        run: |
+          command -v openssl
+          openssl version
+          ./scripts/lts/test-setup-keys.sh
+          ./scripts/lts/test-sign-release.sh
 
       - name: Download dependencies
         run: powershell ./setup-deps.ps1
