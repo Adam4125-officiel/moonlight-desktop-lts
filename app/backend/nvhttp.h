@@ -124,6 +124,9 @@ public:
     QString
     getServerInfo(NvLogLevel logLevel, bool fastFail = false);
 
+    // moonlight-lts: whether the last getServerInfo() reply came over HTTPS
+    bool isServerInfoOverHttps() const { return m_ServerInfoOverHttps; }
+
     static
     void
     verifyResponseStatus(QString xml);
@@ -183,7 +186,8 @@ public:
              bool localAudio,
              int gamepadMask,
              bool persistGameControllersOnDisconnect,
-             QString& rtspSessionUrl);
+             QString& rtspSessionUrl,
+             QString apolloParameters = QString()); // moonlight-lts: see ApolloLaunch::queryParameters()
 
     QVector<NvApp>
     getAppList();
@@ -219,4 +223,5 @@ private:
     QNetworkAccessManager* m_Nam;
     QSslCertificate m_ServerCert;
     bool m_UseTrueUid;
+    bool m_ServerInfoOverHttps = false; // moonlight-lts
 };

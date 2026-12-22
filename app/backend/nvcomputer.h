@@ -2,6 +2,7 @@
 
 #include "nvhttp.h"
 #include "nvaddress.h"
+#include "lts/apollo/apollohost.h" // moonlight-lts
 
 #include <QAtomicInt>
 #include <QMetaType>
@@ -79,6 +80,14 @@ public:
     void
     serialize(QSettings& settings, bool serializeApps) const;
 
+    // moonlight-lts: don't call this while holding the lock
+    ApolloHost
+    copyApolloHost() const
+    {
+        QReadLocker readLocker(&lock);
+        return apolloHost;
+    }
+
     // Caller is responsible for synchronizing read access to both hosts
     bool
     isEqualSerialized(const NvComputer& that) const;
@@ -110,6 +119,7 @@ public:
     int serverCodecModeSupport;
     QString gpuModel;
     bool isSupportedServerVersion;
+    ApolloHost apolloHost; // moonlight-lts
 
     // Persisted traits
     NvAddress localAddress;
