@@ -6,7 +6,7 @@ Keep this accurate enough for a cold restart.
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
 | 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1). App never launched by a human yet |
-| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | updater merged (PR #12), `v1.0.0-rc.1` built and waiting for approval |
+| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone**) | done: `v1.0.0-rc.1` published 2026-12-22, signature verified independently. Owner test pending (`TESTING.md`) |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | done (2026-12-22, PR #3) |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | |
@@ -33,18 +33,20 @@ confirmed it works.
 
 The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (`run-unit-tests.bat` runs the updater's).
 
-## Frozen at the first public build (`v1.0.0-rc.1`)
+## Frozen since the first public build (`v1.0.0-rc.1`)
 
-Check each one before tagging: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
+Never change these: organization name, registry key, AppData path, both `UpgradeCode`s, install folder,
 product and firewall rule names, version mapping, release asset names, signature message prefix, `.sig` format (1 to 4 lines), public keys, repository and account name (the updater refuses
 GitHub's rename redirects), log file prefix `MoonlightLTS-`,
 install folder record (`FEATURE-updater.md`).
 
-## Blocks `v1.0.0-rc.1`
+## Next
 
-- Approval of the release build.
-
-While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
+1. Owner tests rc.1 (`TESTING.md`).
+2. Fixes from that test, then merge the step 4 branches in the order of the table above, clipboard sync only after its review.
+3. `v1.0.0-rc.2`, which also proves updating from inside the app (`TESTING.md`, U1 to U4). Run `test-upgrade.ps1` with rc.1 as the old
+   version first.
+4. Publish the wiki pages for the Apollo features.
 
 ## Needs the owner
 

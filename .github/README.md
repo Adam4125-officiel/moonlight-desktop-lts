@@ -9,7 +9,9 @@ streaming client.**
 > [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases).
 
 > [!NOTE]
-> There is no release yet. See the [roadmap](../docs/lts/ROADMAP.md).
+> Only a test version (release candidate) is out so far: see
+> [Releases](https://github.com/Adam4125-officiel/moonlight-desktop-lts/releases) and the
+> [wiki](https://github.com/Adam4125-officiel/moonlight-desktop-lts/wiki). The Apollo features below are not in it yet.
 
 ### What it aims to add
 
@@ -18,7 +20,7 @@ streaming client.**
   [Apollo LTS](https://github.com/Adam4125-officiel/apollo-lts) host. Other hosts work as in official Moonlight.
 - **Signed updates:** the app offers new versions itself and checks their signature before installing.
 
-It is meant to install next to official Moonlight, with its own settings and pairings.
+It installs next to official Moonlight, with its own settings and pairings.
 
 ### Credits
 
