@@ -78,13 +78,8 @@ bool updatesEnabled()
     return !parseUpdatePublicKey(UPDATE_PUBKEY_PRIMARY).isEmpty();
 }
 
-bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile, QString* error)
-{
-    return verifyUpdateWithKeys(installer, version, signatureFile, UPDATE_PUBKEY_PRIMARY, UPDATE_PUBKEY_RECOVERY, error);
-}
-
-bool verifyUpdateWithKeys(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile,
-                          const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error)
+bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile,
+                  const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error)
 {
     const QByteArray signature = parseUpdateSignature(signatureFile);
     if (signature.isEmpty()) {

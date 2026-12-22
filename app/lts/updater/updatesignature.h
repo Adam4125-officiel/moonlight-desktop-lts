@@ -11,14 +11,14 @@
 // Whether this build has a valid primary key. Without one, no update can be verified.
 bool updatesEnabled();
 
-// Hashes the installer from its start and checks the signature file against the embedded keys. Pass the open handle
-// that stays locked until the installer runs, not a second one. On failure, error says why, for the log.
-bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile, QString* error);
+// Hashes the installer from its start and checks the signature file against the keys. Pass the open handle that stays
+// locked until the installer runs, not a second one. On failure, error says why, for the log.
+//
+// The app only calls this through UpdateLauncher::check(), with the embedded keys.
+bool verifyUpdate(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile,
+                  const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error);
 
-// ---- The parts of verifyUpdate(), for the unit tests only ----
-
-bool verifyUpdateWithKeys(QIODevice& installer, const UpdateVersion& version, const QByteArray& signatureFile,
-                          const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error);
+// ---- The parts of verifyUpdate() ----
 
 // 64 lowercase hex characters, or empty if the device can't be read
 QByteArray hashUpdateInstaller(QIODevice& installer);
