@@ -1,0 +1,176 @@
+name: LTS - Windows
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+    tags: ['v*']
+    # Not evaluated for tags: a tag always builds
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lts-windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      # Same as build-win-mac.yml. CI_VERSION must stay unset, so file names and portable.dat follow version.txt.
+      LTS_QT_VERSION: 6.12.1
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      msi_version: ${{ steps.version.outputs.msi_version }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: 'recursive'
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Windows PowerShell, like app.pro
+      - name: Check the version
+        id: version
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & .\scripts\lts\test-msi-version.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $msiVersion = & .\scripts\lts\msi-version.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $version = [System.IO.File]::ReadAllText("$PWD\app\version.txt").TrimEnd("`r", "`n")
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            Write-Host "::error::Tag $env:GITHUB_REF_NAME does not match app/version.txt ($version)"
+            exit 1
+          }
+          Write-Host "Version $version, Windows version $msiVersion"
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$version`nmsi_version=$msiVersion`n")
+
+      - name: Download dependencies
+        run: powershell ./setup-deps.ps1
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          set-env: false
+          add-tools-to-path: false
+          tools: tools_qtcreator_gui
+          version: ${{ env.LTS_QT_VERSION }}
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: Install Qt ARM64
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          cache: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          set-env: false
+          add-tools-to-path: false
+          arch: win64_msvc2022_arm64_cross_compiled
+          version: ${{ env.LTS_QT_VERSION }}
+
+      - name: Build x64 binaries
+        shell: cmd
+        run: |
+          set "PATH=%QT_PATH%;%PATH%"
+          scripts\build-arch.bat Release x64
+        env:
+          QT_PATH: ${{ runner.workspace }}\Qt\${{ env.LTS_QT_VERSION }}\msvc2022_64\bin
+
+      - name: Build ARM64 binaries
+        shell: cmd
+        run: |
+          set "PATH=%QT_PATH%;%PATH%"
+          scripts\build-arch.bat Release arm64
+        env:
+          QT_PATH: ${{ runner.workspace }}\Qt\${{ env.LTS_QT_VERSION }}\msvc2022_arm64\bin
+
+      - name: Build installer
+        shell: cmd
+        run: scripts\generate-bundle.bat Release
+
+      - name: Check that upstream's update check is not built in
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($arch in 'x64', 'arm64') {
+            $exe = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes("$PWD\build\deploy-$arch-release\Moonlight.exe"))
+            # Control: another upstream URL that we keep, so a search that cannot find anything does not pass
+            if (-not $exe.Contains('moonlight-stream.org/compatibility/')) { throw "$arch : URL search does not work" }
+            if ($exe.Contains('moonlight-stream.org/updates/')) { throw "$arch : Moonlight.exe contains upstream's update URL" }
+            Write-Host "ok: $arch"
+          }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonlightDesktopLTS-installer-${{ steps.version.outputs.version }}
+          path: build/installer-release/MoonlightSetup-${{ steps.version.outputs.version }}.exe
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload portable x64
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonlightDesktopLTS-portable-x64-${{ steps.version.outputs.version }}
+          path: build/installer-x64-release/MoonlightPortable-x64-${{ steps.version.outputs.version }}.zip
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload portable ARM64
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonlightDesktopLTS-portable-arm64-${{ steps.version.outputs.version }}
+          path: build/installer-arm64-release/MoonlightPortable-arm64-${{ steps.version.outputs.version }}.zip
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload symbols
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: MoonlightDesktopLTS-symbols-${{ steps.version.outputs.version }}
+          path: build/symbols-*/MoonlightDebuggingSymbols-*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  coexistence:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download installer
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: MoonlightDesktopLTS-installer-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}\installer
+
+      - name: Install beside official Moonlight
+        shell: pwsh
+        run: >
+          ./scripts/lts/test-coexistence.ps1
+          -Installer "$env:RUNNER_TEMP\installer\MoonlightSetup-$env:LTS_VERSION.exe"
+          -ExpectedVersion $env:LTS_MSI_VERSION
+          -LogDir "$env:RUNNER_TEMP\coexistence-logs"
+        env:
+          LTS_VERSION: ${{ needs.build.outputs.version }}
+          LTS_MSI_VERSION: ${{ needs.build.outputs.msi_version }}
+
+      - name: Upload installer logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coexistence-logs
+          path: ${{ runner.temp }}\coexistence-logs
+          if-no-files-found: warn
