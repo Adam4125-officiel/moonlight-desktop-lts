@@ -29,6 +29,10 @@ public:
     // Whether another process runs our exe. True if that can't be ruled out.
     static bool otherInstanceRuns();
 
+    // Whether startRestarter() can work. False if our rights come from an administrator prompt: the restarter would have
+    // them too, but other programs of the user could replace it in the temporary folder.
+    static bool canRestart();
+
     // Locks the file and checks its signature with the embedded keys. The errors are in English, for the log.
     CheckResult check(const QString& path, const UpdateVersion& version, const QByteArray& signatureFile, QString* error);
 
@@ -38,11 +42,16 @@ public:
     // Whether the started installer still runs
     bool isRunning() const;
 
+    // Starts a program that waits until the installer and this process have ended, and then starts Moonlight, see
+    // restart/main.cpp. It has our rights, not those of the installer. Call this right before quitting.
+    bool startRestarter(QString* error) const;
+
     // ---- For the unit tests only ----
 
     CheckResult checkWithKeys(const QString& path, const UpdateVersion& version, const QByteArray& signatureFile,
                               const QByteArray& primaryKeyHex, const QByteArray& recoveryKeyHex, QString* error);
     static bool isExeRunning(const QString& exePath, unsigned long ignoredProcessId);
+    bool startRestarterFrom(const QString& restarter, QString* error) const;
 
 private:
     bool lock(const QString& path, QString* error);

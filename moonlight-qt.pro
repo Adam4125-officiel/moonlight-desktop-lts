@@ -10,6 +10,10 @@ app.depends = qmdnsengine moonlight-common-c h264bitstream
 win32:!winrt {
     SUBDIRS += AntiHooking
     app.depends += AntiHooking
+
+    # moonlight-lts: starts Moonlight again after an update
+    SUBDIRS += restart
+    restart.subdir = app/lts/updater/restart
 }
 
 # Support debug and release builds from command line for CI

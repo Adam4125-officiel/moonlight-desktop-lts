@@ -1514,6 +1514,13 @@ Flickable {
         width: settingsPage.width / 2
         spacing: 15
 
+        // moonlight-lts: below the version in the toolbar. Only Windows has the signed updater.
+        LtsUpdateCheck {
+            width: (parent.width - (parent.leftPadding + parent.rightPadding))
+            visible: Qt.platform.os === "windows"
+            onShowUpdate: updateButton.clicked()
+        }
+
         GroupBox {
             id: inputSettingsGroupBox
             width: (parent.width - (parent.leftPadding + parent.rightPadding))

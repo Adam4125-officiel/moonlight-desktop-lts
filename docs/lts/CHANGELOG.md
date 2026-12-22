@@ -16,6 +16,10 @@ User-visible changes, newest first.
   screen when switching monitors".
 - **Lower bitrate (off by default):** use less data on metered connections, or always on a slow network. It is a quarter of
   your video bitrate unless you choose another value. In the settings, below the video bitrate.
+- **Moonlight starts again after an update** by itself. This works for updates that you start from this version or a later
+  one: after the update to this version, open Moonlight by hand once more.
+- **"Check for updates" button** in the settings, below the version. It says whether you are up to date, whether there is a
+  new version, or that the check failed. It also works in portable copies.
 
 ## 1.0.0-rc.2
 

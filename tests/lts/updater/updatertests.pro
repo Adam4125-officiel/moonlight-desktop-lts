@@ -6,7 +6,7 @@ TEMPLATE = app
 TARGET = updatertests
 
 UPDATER = $$PWD/../../../app/lts/updater
-INCLUDEPATH += $$UPDATER
+INCLUDEPATH += $$UPDATER $$UPDATER/restart
 
 win32 {
     # The same OpenSSL as the app, see app/app.pro
@@ -39,9 +39,11 @@ HEADERS += \
     $$UPDATER/updaterelease.h \
     $$UPDATER/updatesignature.h \
     $$UPDATER/updateversion.h \
+    $$UPDATER/restart/restartplan.h \
     testkey.h \
     testserver.h \
     tst_ltsupdater.h \
+    tst_restartplan.h \
     tst_updatecore.h \
     tst_updatedownloader.h \
     tst_updatefolder.h
@@ -55,6 +57,7 @@ SOURCES += \
     $$UPDATER/updateversion.cpp \
     main.cpp \
     tst_ltsupdater.cpp \
+    tst_restartplan.cpp \
     tst_updatecore.cpp \
     tst_updatedownloader.cpp \
     tst_updatefolder.cpp

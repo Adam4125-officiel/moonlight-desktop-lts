@@ -330,6 +330,8 @@ void TestUpdateCore::rejectsBadJson()
         QVERIFY(!selection.details.isEmpty());
     }
     QVERIFY(!selectUpdate("[]", version("1.0.0")).release);
+    QVERIFY(selectUpdate("[]", version("1.0.0")).validList);
+    QVERIFY(!selectUpdate("{\"message\":\"x\"}", version("1.0.0")).validList);
 
     const QByteArray largest = good + QByteArray(k_MaxReleasesJsonSize - good.size(), ' ');
     QVERIFY(selectUpdate(largest, version("1.0.0")).release);

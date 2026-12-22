@@ -231,6 +231,46 @@ void TestUpdateLauncher::noticesFailedInstaller()
     QTRY_VERIFY(!launcher.isRunning());
 }
 
+void TestUpdateLauncher::startsTheRestarter()
+{
+    // There is none next to this test
+    QVERIFY(!UpdateLauncher::canRestart());
+
+    Download download;
+    KeepRunning keepRunning;
+    UpdateLauncher launcher;
+    QVERIFY(!launcher.startRestarterFrom(fakeSetup(), &download.error));
+    QVERIFY2(download.error.contains("no installer"), qPrintable(download.error));
+    QCOMPARE(download.check(launcher), CheckResult::Valid);
+    QCOMPARE(launcher.start(&download.error), StartResult::Started);
+
+    const QStringList filter = { "MoonlightDesktopLTS-Update-*" };
+    const auto folders = [&] { return QDir::temp().entryList(filter, QDir::Dirs); };
+    const QStringList before = folders();
+    QVERIFY(!launcher.startRestarterFrom(fakeSetup() + "x", &download.error));
+    QCOMPARE(folders(), before);
+
+    // A copy of it runs, so that the installer can replace the original
+    QVERIFY2(launcher.startRestarterFrom(fakeSetup(), &download.error), qPrintable(download.error));
+    QStringList added = folders();
+    added.removeIf([&](const QString& name) { return before.contains(name); });
+    QCOMPARE(added.size(), 1);
+    QDir folder(QDir::temp().filePath(added[0]));
+    QByteArray report;
+    QTRY_VERIFY_WITH_TIMEOUT((report = readFile(folder.filePath("MoonlightRestart.exe.txt"))).contains("done"), 15000);
+    qInfo("%s", report.constData());
+    QVERIFY(folder.removeRecursively() || QTest::qWaitFor([&] { return folder.removeRecursively(); }));
+    QVERIFY(report.toLower().contains("\\system32\r\n"));
+
+    // It can wait for the installer and for us, but do nothing else to them
+    QVERIFY(report.contains(" wait=258 exit=1 terminate=0\r\nprocess2=" + QByteArray::number(GetCurrentProcessId()) +
+                            " wait=258 exit=1 terminate=0\r\n"));
+    QVERIFY(!report.contains("process1=0 "));
+    QVERIFY(launcher.isRunning());
+    keepRunning.stop();
+    QTRY_VERIFY(!launcher.isRunning());
+}
+
 void TestUpdateLauncher::findsRunningExe()
 {
     const QString self = QCoreApplication::applicationFilePath();

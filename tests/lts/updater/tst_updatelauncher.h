@@ -19,6 +19,7 @@ private slots:
     void refusesOtherFiles();
     void startsTheInstaller();
     void noticesFailedInstaller();
+    void startsTheRestarter();
     void findsRunningExe();
     void readsInstallFolder();
     void usesShippedLibraries();

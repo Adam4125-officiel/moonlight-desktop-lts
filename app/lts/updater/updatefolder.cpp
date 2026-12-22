@@ -44,7 +44,7 @@ void removeUpdateFolder(const QString& path)
     QDir folder(info.absoluteFilePath());
     const QStringList files = folder.entryList(QDir::Files | QDir::Hidden | QDir::System);
     for (const QString& file : files) {
-        if (isInstallerName(file)) {
+        if (isInstallerName(file) || file == k_RestarterName) {
             folder.remove(file);
         }
     }
