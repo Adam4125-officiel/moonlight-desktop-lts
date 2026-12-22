@@ -3,16 +3,9 @@ name: Build
 permissions:
   contents: read
 
+# moonlight-lts: manual only, our CI is lts-*.yml
 on:
-  push:
-    branches:
-      - '**'
-      - '!renovate/**'
-    tags:
-      - '**'
-  pull_request:
-    branches:
-      - master
+  workflow_dispatch:
 
 concurrency:
   group: build-${{ github.ref }}

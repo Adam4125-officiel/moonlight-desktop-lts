@@ -1,0 +1,15 @@
+# Decisions
+
+Newest last. To change one, add an entry that supersedes it.
+
+| # | Date | Decision | Why |
+|---|---|---|---|
+| 1 | 2026-12-22 | Standalone public repos with full upstream history, not GitHub forks. | Upstream merges need the ancestry; PRs can't target upstream by accident. |
+| 2 | 2026-12-22 | Base is upstream `master` `14fddddf`, not tag `v6.2.0`. Move to release tags once one contains the same fixes. | The tag's protocol library is 99 commits behind, including validation, overflow and race fixes. |
+| 3 | 2026-12-22 | Merge upstream wholesale (unlike apollo-lts). | The fork stays close to upstream, so merges are cheap and bring every fix. |
+| 4 | 2026-12-22 | Hand-port the server command onto upstream's current protocol library; don't reuse `artemis-lts-common-c` or its commits. | That library is 143 commits behind and its commits conflict with upstream's rewritten packet tables. |
+| 5 | 2026-12-22 | Upstream tags are kept in `refs/upstream-tags/*`. | Upstream already has `v1.0.0` to `v1.5.0`, which collide with our version line. |
+| 6 | 2026-12-22 | Upstream workflows stay in place, triggers reduced to manual. Our CI is a separate file. | Deleting them would conflict on every upstream change; we only build Windows. |
+| 7 | 2026-12-22 | Our README is `.github/README.md`. | GitHub shows it first, and upstream's root `README.md` merges cleanly. |
+| 8 | 2026-12-22 | The host's emergency hotkey stays host-side; no client equivalent. | Owner decision. |
+| 9 | 2026-12-22 | Not based on Selene or other Artemis desktop forks. | Owner decision. |
