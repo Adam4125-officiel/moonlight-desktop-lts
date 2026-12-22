@@ -46,6 +46,10 @@ jobs:
       - name: Test the key setup
         run: ./scripts/lts/test-setup-keys.sh
 
+      - name: Test the choice of the release to update from
+        shell: pwsh
+        run: ./scripts/lts/test-select-upgrade-release.ps1
+
   build:
     needs: checks
     runs-on: windows-2025
@@ -237,11 +241,93 @@ jobs:
           path: ${{ runner.temp }}\coexistence-logs
           if-no-files-found: warn
 
+  # Updates the last published release to the installer of this run, as the updater does
+  upgrade:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      LTS_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Choose the release to update from
+        id: old
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releases = "$env:RUNNER_TEMP\releases.json"
+          gh release list --limit 1000 --json 'tagName,isDraft' > $releases
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $lines = ./scripts/lts/select-upgrade-release.ps1 -ReleasesFile $releases -Version $env:LTS_VERSION `
+            -Tag:($env:GITHUB_REF -like 'refs/tags/*')
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $lines | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+      # Nothing of the release runs before its signature is checked
+      - name: Download and verify that release
+        if: steps.old.outputs.version != ''
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/old"
+          installer="MoonlightDesktopLTS-Setup-$OLD_VERSION.exe"
+          gh release download "v$OLD_VERSION" --dir "$dir" --pattern "$installer" --pattern "$installer.sig"
+          primary=$(./scripts/lts/release.sh key primary)
+          recovery=$(./scripts/lts/release.sh key recovery)
+          keys=(--pubkey "$primary" --pubkey "$recovery")
+          # An older release may be signed with keys that were replaced since
+          if [[ -f scripts/lts/keys/replaced.txt ]]; then
+            for key in $(tr -d '\r' < scripts/lts/keys/replaced.txt); do keys+=(--pubkey "$key"); done
+          fi
+          ./scripts/lts/sign-release.sh verify "${keys[@]}" --installer "$dir/$installer" \
+            --version "$OLD_VERSION" --sig "$dir/$installer.sig"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OLD_VERSION: ${{ steps.old.outputs.version }}
+
+      - name: Download installer
+        if: steps.old.outputs.version != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: MoonlightDesktopLTS-installer-${{ needs.build.outputs.version }}
+          path: ${{ runner.temp }}\installer
+
+      - name: Update from the last release
+        if: steps.old.outputs.version != ''
+        shell: pwsh
+        run: >
+          ./scripts/lts/test-upgrade.ps1
+          -OldInstaller "$env:RUNNER_TEMP\old\MoonlightDesktopLTS-Setup-$env:OLD_VERSION.exe"
+          -NewInstaller "$env:RUNNER_TEMP\installer\MoonlightDesktopLTS-Setup-$env:LTS_VERSION.exe"
+          -OldVersion $env:OLD_MSI_VERSION
+          -NewVersion $env:LTS_MSI_VERSION
+          -LogDir "$env:RUNNER_TEMP\upgrade-logs"
+        env:
+          OLD_VERSION: ${{ steps.old.outputs.version }}
+          OLD_MSI_VERSION: ${{ steps.old.outputs.msi_version }}
+          LTS_MSI_VERSION: ${{ needs.build.outputs.msi_version }}
+
+      - name: Upload installer logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: upgrade-logs
+          path: ${{ runner.temp }}\upgrade-logs
+          if-no-files-found: warn
+
   # The two jobs below only exist for tags. "sign" waits until the owner approves it in the environment "release", which
   # holds the only copy of the key that GitHub has. Neither job runs anything out of the packages.
   sign:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [checks, build, coexistence]
+    needs: [checks, build, coexistence, upgrade]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
