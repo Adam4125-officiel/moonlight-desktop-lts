@@ -121,7 +121,7 @@ NavigableDialog {
         }
 
         Label {
-            text: qsTr("This works only with Apollo hosts. In the Apollo web UI, open the PIN page, choose OTP Pairing, enter a passphrase and generate a PIN. Then enter that PIN and the same passphrase here within 3 minutes.")
+            text: qsTr("This works only with Apollo hosts. In the Apollo web UI, open the PIN page, choose OTP Pairing, enter a passphrase and generate a PIN. Then enter that PIN and the same passphrase here within 3 minutes. Use a long, random passphrase, because someone who intercepts the pairing could guess a short one.")
             wrapMode: Text.Wrap
             Layout.maximumWidth: 400
         }
