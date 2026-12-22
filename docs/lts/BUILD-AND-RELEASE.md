@@ -26,7 +26,11 @@ RC numbers therefore stop at 98. The updater compares the real versions, never t
 - `build`: version mapping tests, x64 and ARM64 packages, installer, and a check that upstream's update URL isn't in the
   exe. A tag must equal `v` + `version.txt`. Leave `CI_VERSION` unset: it changes file names and disables portable mode.
 - `coexistence`: installs official Moonlight, then ours, uninstalls ours, and compares everything that belongs to the
-  official install (`scripts/lts/test-coexistence.ps1`). x64 only.
+  official install (`scripts/lts/test-coexistence.ps1`). It also starts the app and requires a window, a finished update check
+  and no QML errors. x64 only.
+- On tags: `sign` (environment `release`, waits for the owner) and `publish`.
+
+`setup-deps.ps1` pins the SHA-256 of the prebuilt dependencies. A new `$Tag` needs new hashes.
 
 `scripts/lts/collect-release.ps1` copies the packages to `build/release` under their release names and writes
 `SHA256SUMS.txt`.

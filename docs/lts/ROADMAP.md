@@ -6,7 +6,7 @@ Keep this accurate enough for a cold restart.
 |---|---|---|
 | 1 | Repos, rules, docs | done (2026-12-22) |
 | 2 | Own identity, green Windows build, installs next to official Moonlight | done (2026-12-22, PR #1). App never launched by a human yet |
-| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | core in progress on `feat/updater-core`; design and split in `FEATURE-updater.md` |
+| 3 | Signed updater, then `v1.0.0-rc.1` (**first milestone: stop and report**) | updater merged (PR #12), waiting for the owner's signing setup |
 | 4 | Apollo features, one at a time: capability detection; virtual display + scale factor; server commands; OTP pairing; clipboard sync (off by default) | |
 | 5 | Scheduled check for upstream tags, advisories and `moonlight-qt-deps` releases that opens an issue | done (2026-12-22, PR #3) |
 | 6 | User wiki: install, updating, pairing, features and permissions, troubleshooting | |
@@ -26,13 +26,12 @@ confirmed it works.
 
 | Branch | What | Merge |
 |---|---|---|
-| `feat/updater` (PR #12) | Updater integration and release pipeline. CI green, reviewed: no way found to install without a valid signature. Review fixes in progress | before rc.1, after review |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
 | `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
 | `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Reviewed twice, CI green | after PR #5 |
 | `feat/clipboard-sync` (PR #14, draft) | Step 4: clipboard sync, on top of PR #11. CI green, not reviewed yet | after PR #11, after review |
 
-The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (PR #12 adds the job).
+The wiki is online (without the step 4 features). Not started: running all unit test suites in `tests/lts/` in CI (`run-unit-tests.bat` runs the updater's).
 
 ## Frozen at the first public build (`v1.0.0-rc.1`)
 
@@ -43,8 +42,7 @@ install folder record (`FEATURE-updater.md`).
 
 ## Blocks `v1.0.0-rc.1`
 
-- Updater review fixes and the weekly check (DECISIONS #13), then merge PR #12.
-- Both public keys in `updatepubkeys.h`, and a `## 1.0.0-rc.1` section in `CHANGELOG.md` (release notes are made from it).
+- Both public keys (`release.sh import-keys`, see `FEATURE-updater.md`).
 - The owner's signing setup (below).
 
 While that waits: step 5, then step 4 on branches that stay out of `master` until rc.1 is tagged.
