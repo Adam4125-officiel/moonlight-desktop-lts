@@ -1,6 +1,6 @@
 # Clipboard sync (Apollo hosts)
 
-Status: connected to the app in PR #14 (draft), reviewed. Off by default. Never run on Windows or against a real host.
+Status: merged and reviewed. Off by default. Never run on Windows or against a real host.
 
 - **Transport:** `GET`/`POST /actions/clipboard?type=text`, HTTPS, text only, only while this client is streaming. Never control
   message `0x3001`. A rejected certificate gets HTTP 200 with an XML error, so the status alone proves nothing.
