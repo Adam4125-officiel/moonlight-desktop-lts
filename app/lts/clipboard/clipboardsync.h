@@ -9,7 +9,8 @@
 
 // Text clipboard sync with an Apollo host, over GET and POST /actions/clipboard?type=text on HTTPS.
 //
-// - Stream window gains focus: send the local text, if the local clipboard changed.
+// - Stream window gains focus: send the local text, if the local clipboard changed and the host doesn't have
+//   the same text. The first time, this needs a fetch to know what the host has.
 // - Stream window loses focus: fetch the host's text, and apply it if the host clipboard changed.
 //
 // There is no polling. Clipboards hold passwords: never log their contents or put them in error text.
@@ -52,9 +53,10 @@ class ClipboardTransport
 public:
     enum class Status
     {
-        Failed, // No reply or any other error, including HTTP 403 (no stream) and 500 (clipboard busy)
-        Denied, // HTTP 401: no permission
-        Ok      // HTTP 200, which is not yet a success: stock hosts may send it with an error document
+        Failed,   // No reply or any other error, including HTTP 500 (clipboard busy). May work next time.
+        Denied,   // HTTP 4xx: no permission. Not tried again during this stream.
+        TooLarge, // The host's text is longer than ClipboardSync::MAX_TRANSFER_BYTES
+        Ok        // HTTP 200, which is not yet a success: stock hosts may send it with an error document
     };
 
     struct Reply
@@ -65,11 +67,14 @@ public:
 
     virtual ~ClipboardTransport() = default;
 
-    // The body must be the exact bytes. Longer ones than 2 * ClipboardSync::MAX_TEXT_BYTES are not used.
+    // The body must be the exact bytes
     virtual Reply get() = 0;
 
     // The body is UTF-8, to be sent as text/plain
     virtual Reply post(const QByteArray& body) = 0;
+
+    // Called on the GUI thread, maybe during a request. Ends it soon, and later ones at once, without waiting.
+    virtual void cancel() = 0;
 };
 
 // Create one when the stream has started and destroy it when the stream ends, both on the GUI thread like
@@ -83,6 +88,9 @@ class ClipboardSync
 public:
     // Our own limit in each direction, as UTF-8 with LF line ends. Longer text is skipped, never cut.
     static constexpr int MAX_TEXT_BYTES = 1024 * 1024;
+
+    // The same text before its line ends are converted: CRLF takes twice the space of LF
+    static constexpr int MAX_TRANSFER_BYTES = 2 * MAX_TEXT_BYTES;
 
     // The defaults do nothing at all
     struct Config

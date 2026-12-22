@@ -108,8 +108,11 @@ public:
         return postReply ? *postReply : Reply { Status::Ok, QByteArray() };
     }
 
+    void cancel() override { cancelled = true; }
+
     QByteArray text;
     int gets = 0;
+    bool cancelled = false;
     QByteArrayList posts;
     std::optional<Reply> getReply;
     std::optional<Reply> postReply;
@@ -288,6 +291,8 @@ private slots:
         QVERIFY(f.host->posts.isEmpty());
 
         // Nor by a send that was waiting for another request
+        f.gain();
+        f.host->posts.clear();
         f.local.copy("one");
         f.sync->focusGained();
         f.sync->focusLost();
@@ -297,6 +302,104 @@ private slots:
         f.settle();
         QCOMPARE(f.host->posts, QByteArrayList { "one" });
         QCOMPARE(f.local.text, QString("secret"));
+    }
+
+    void firstFocus()
+    {
+        struct { const char* local; const char* host; bool sent; } const cases[] = {
+            { "same", "same", false },
+            { "a\nb", "a\r\nb", false },
+            { "new", "old", true },
+            { "new", "", true },
+            { nullptr, "old", false },
+        };
+
+        for (const auto& c : cases) {
+            Fixture f;
+            if (c.local) {
+                f.local.copy(c.local);
+            }
+            f.host->text = c.host;
+            f.gain();
+            QCOMPARE(f.host->gets, 1);
+            QCOMPARE(f.host->posts.size(), c.sent ? 1 : 0);
+
+            // This costs a request only once
+            f.gain();
+            QCOMPARE(f.host->gets, 1);
+            QCOMPARE(f.host->posts.size(), c.sent ? 1 : 0);
+            QVERIFY(f.local.writes.isEmpty());
+        }
+
+        // Without permission to read the host's clipboard, there is nothing to compare with
+        Fixture f({ true, true, false });
+        f.local.copy("one");
+        f.gain();
+        QCOMPARE(f.host->posts.size(), 1);
+        QCOMPARE(f.host->gets, 0);
+    }
+
+    void firstFetchFails()
+    {
+        // Not sent without knowing what the host has, and not tried again until the next focus change
+        Fixture f;
+        f.local.copy("one");
+        f.host->getReply = Reply { Status::Failed, {} };
+        f.gain();
+        QCOMPARE(f.host->gets, 1);
+        QVERIFY(f.host->posts.isEmpty());
+        QCOMPARE(f.local.reads, 0);
+        f.host->getReply.reset();
+        f.gain();
+        QCOMPARE(f.host->gets, 2);
+        QCOMPARE(f.host->posts.size(), 1);
+
+        // The permission may have been taken away. Sending has its own.
+        Fixture g;
+        g.local.copy("one");
+        g.host->getReply = Reply { Status::Denied, {} };
+        g.gain();
+        g.lose();
+        QCOMPARE(g.host->gets, 1);
+        QCOMPARE(g.host->posts.size(), 1);
+
+        // Too large to compare, but certainly not the same
+        Fixture h;
+        h.local.copy("one");
+        h.host->getReply = Reply { Status::TooLarge, {} };
+        h.gain();
+        QCOMPARE(h.host->posts.size(), 1);
+        h.host->getReply.reset();
+        h.host->text = "two";
+        h.lose();
+        QCOMPARE(h.local.writes, QStringList { "two" });
+        h.host->getReply = Reply { Status::TooLarge, {} };
+        h.lose();
+        QCOMPARE(h.local.writes.size(), 1);
+
+        // A host that answers with an error document doesn't get anything
+        Fixture i;
+        i.local.copy("one");
+        i.host->text = NOT_FOUND;
+        i.gain();
+        i.gain();
+        i.lose();
+        QCOMPARE(i.host->gets, 1);
+        QVERIFY(i.host->posts.isEmpty());
+        QCOMPARE(i.local.reads, 0);
+    }
+
+    void focusLostDuringFirstFetch()
+    {
+        Fixture f;
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.local.copy("secret");
+        f.settle();
+        QVERIFY(f.host->posts.isEmpty());
+        QCOMPARE(f.local.reads, 0);
+        QVERIFY(f.local.writes.isEmpty());
     }
 
     void oldHostTextIsNotApplied()
@@ -488,8 +591,9 @@ private slots:
     {
         for (int i = 0; i < 2; i++) {
             Fixture f;
-            f.local.copy("one");
             f.host->text = "old";
+            f.gain();
+            f.local.copy("one");
             f.host->throws = i == 0;
             if (i == 1) {
                 f.host->postReply = Reply { Status::Failed, {} };
@@ -546,7 +650,7 @@ private slots:
     void errorDocumentWithHttp200()
     {
         // From a host that doesn't know the request. Nothing more is sent to it.
-        Fixture f;
+        Fixture f({ true, true, false });
         f.local.copy("one");
         f.host->postReply = Reply { Status::Ok, NOT_FOUND };
         f.gain();
@@ -628,7 +732,7 @@ private slots:
     {
         for (const bool fetch : { false, true }) {
             // After the request, before the reply is processed
-            Fixture f;
+            Fixture f({ true, true, fetch });
             f.local.copy("one");
             if (fetch) {
                 f.gain();
@@ -639,11 +743,13 @@ private slots:
                 f.sync->focusGained();
             }
             const int wakes = f.wakes;
+            QVERIFY(!f.host->cancelled);
             const auto job = f.jobs.front();
             job();
             QCOMPARE(f.wakes, wakes + 1);
             const int calls = f.local.calls;
             f.sync.reset();
+            QVERIFY(f.host->cancelled);
             QCOMPARE(f.local.calls, calls);
 
             // Before the request starts
@@ -681,6 +787,8 @@ private slots:
                 proceed.acquire();
                 return { Status::Ok, {} };
             }
+            // Like a request that is aborted
+            void cancel() override { proceed.release(); }
             std::atomic<QThread*> thread { nullptr };
             QSemaphore started, proceed;
         };
@@ -690,7 +798,7 @@ private slots:
             local.copy("one");
             auto host = std::make_shared<SlowHost>();
             QSemaphore wakes;
-            auto sync = std::make_unique<ClipboardSync>(ClipboardSync::Config { true, true, true },
+            auto sync = std::make_unique<ClipboardSync>(ClipboardSync::Config { true, true, false },
                                                         std::make_unique<FakeClipboard>(local), host,
                                                         [&wakes]() { wakes.release(); });
             sync->focusGained();
@@ -698,9 +806,8 @@ private slots:
             QVERIFY(host->thread != QThread::currentThread());
 
             if (endStream) {
-                // Returns although the request is still blocked
+                // Ends the request too, so that it doesn't keep a thread from the session's cleanup
                 sync.reset();
-                host->proceed.release();
                 QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
                 QCOMPARE(wakes.available(), 0);
             }

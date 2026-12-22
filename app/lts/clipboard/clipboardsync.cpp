@@ -119,10 +119,16 @@ void ClipboardSync::stop()
     m_HostHash.reset();
     m_SentHash.clear();
 
-    QMutexLocker locker(&m_Shared->lock);
-    m_Shared->stopped = true;
-    m_Shared->wake = nullptr;
-    m_Shared->reply.reset();
+    {
+        QMutexLocker locker(&m_Shared->lock);
+        m_Shared->stopped = true;
+        m_Shared->wake = nullptr;
+        m_Shared->reply.reset();
+    }
+
+    if (m_Transport) {
+        m_Transport->cancel();
+    }
 }
 
 void ClipboardSync::focusGained()
@@ -153,7 +159,16 @@ void ClipboardSync::runNext()
 
     switch (std::exchange(m_Next, Action::None)) {
     case Action::Send:
-        send();
+        if (m_Config.canFetch && !m_HostHash) {
+            // First ask what the host has. Then its clipboard isn't replaced by the same text, and we can tell
+            // if it changes. Otherwise old text from the host would replace, for example, a local image when
+            // the window loses focus.
+            m_Next = Action::Send;
+            fetch();
+        }
+        else {
+            send();
+        }
         break;
     case Action::Fetch:
         fetch();
@@ -165,35 +180,30 @@ void ClipboardSync::runNext()
 
 void ClipboardSync::send()
 {
-    if (m_Config.canSend && m_HandledSequence != m_Local->sequence()) {
-        // CRLF can take twice the space of LF
-        const LocalClip clip = m_Local->read(2 * MAX_TEXT_BYTES);
+    if (!m_Config.canSend || m_HandledSequence == m_Local->sequence()) {
+        return;
+    }
 
-        if (clip.kind == LocalClip::Kind::Text) {
-            const QByteArray body = toUtf8(clip.text);
+    const LocalClip clip = m_Local->read(MAX_TRANSFER_BYTES);
 
-            if (!body.isEmpty() && body.size() <= MAX_TEXT_BYTES) {
-                const QByteArray bodyHash = hash(body);
+    if (clip.kind == LocalClip::Kind::Text) {
+        const QByteArray body = toUtf8(clip.text);
 
-                // Sending the same text again would remove its formatting on the host
-                if (!m_HostHashIsCurrent || m_HostHash != bodyHash) {
-                    m_RequestSequence = clip.sequence;
-                    m_SentHash = bodyHash;
-                    request(Action::Send, body);
-                    return;
-                }
+        if (!body.isEmpty() && body.size() <= MAX_TEXT_BYTES) {
+            const QByteArray bodyHash = hash(body);
+
+            // Sending the same text again would remove its formatting on the host
+            if (!m_HostHashIsCurrent || m_HostHash != bodyHash) {
+                m_RequestSequence = clip.sequence;
+                m_SentHash = bodyHash;
+                request(Action::Send, body);
+                return;
             }
-        }
-
-        if (clip.kind != LocalClip::Kind::Unavailable) {
-            m_HandledSequence = clip.sequence;
         }
     }
 
-    // The host keeps its own clipboard. Look at it now, to be able to tell if it changes. Otherwise old
-    // text from the host would replace, for example, a local image when the window loses focus.
-    if (!m_HostHash) {
-        fetch();
+    if (clip.kind != LocalClip::Kind::Unavailable) {
+        m_HandledSequence = clip.sequence;
     }
 }
 
@@ -276,11 +286,7 @@ void ClipboardSync::handleSendReply(const ClipboardTransport::Reply& reply)
         m_Config.canSend = false;
         m_SentHash.clear();
     }
-
-    // The text is sent again when the focus comes back. Until then, know what the host has instead.
-    if (!m_HostHash && m_Next == Action::None) {
-        m_Next = Action::Fetch;
-    }
+    // Otherwise the text is sent again when the focus comes back
 }
 
 void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
@@ -289,13 +295,24 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
         m_Config.canFetch = false;
         return;
     }
-    if (reply.status != ClipboardTransport::Status::Ok || isErrorDocument(reply.body)) {
+    if (reply.status == ClipboardTransport::Status::Failed) {
+        if (!m_HostHash && m_Next == Action::Send) {
+            // Without knowing what the host has, wait for the next focus change
+            m_Next = Action::None;
+        }
+        return;
+    }
+    if (isErrorDocument(reply.body)) {
+        if (!m_HostHash) {
+            // This host never gave us its clipboard, so it doesn't get ours either
+            stop();
+        }
         return;
     }
 
     QByteArray utf8;
     QString text;
-    if (reply.body.size() <= 2 * MAX_TEXT_BYTES) {
+    if (reply.status == ClipboardTransport::Status::Ok && reply.body.size() <= MAX_TRANSFER_BYTES) {
         text = fromUtf8(reply.body);
         utf8 = toUtf8(text);
     }
