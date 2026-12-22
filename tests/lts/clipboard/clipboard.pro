@@ -9,7 +9,7 @@ TARGET = clipboardtests
 CLIPBOARD = $$PWD/../../../app/lts/clipboard
 INCLUDEPATH += $$CLIPBOARD
 
-HEADERS += $$CLIPBOARD/clipboardsync.h
+HEADERS += $$CLIPBOARD/clipboardprivacy.h $$CLIPBOARD/clipboardsync.h
 SOURCES += $$CLIPBOARD/clipboardsync.cpp tst_clipboardsync.cpp
 
 # Only compiled. The tests use a fake clipboard.

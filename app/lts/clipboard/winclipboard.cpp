@@ -1,15 +1,13 @@
 #include "winclipboard.h"
 
+#include "clipboardprivacy.h"
+
 #include <windows.h>
 
 #include <cstring>
 #include <cwchar>
 
 namespace {
-
-// Password managers set these to keep text out of clipboard tools. The last two hold a DWORD, 0 for "no".
-const wchar_t* const EXCLUDE_FORMAT = L"ExcludeClipboardContentFromMonitorProcessing";
-const wchar_t* const NO_FORMATS[] = { L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard" };
 
 HGLOBAL copyToGlobal(const void* data, size_t size)
 {
@@ -36,33 +34,23 @@ bool setData(UINT format, HGLOBAL global)
 }
 
 // The clipboard must be open
-bool isExcluded()
+bool hasFormat(const wchar_t* name)
 {
-    if (IsClipboardFormatAvailable(RegisterClipboardFormatW(EXCLUDE_FORMAT))) {
-        return true;
-    }
+    return IsClipboardFormatAvailable(RegisterClipboardFormatW(name));
+}
 
-    for (const wchar_t* name : NO_FORMATS) {
-        const UINT format = RegisterClipboardFormatW(name);
-        if (!IsClipboardFormatAvailable(format)) {
-            continue;
-        }
-
-        // A value that can't be read counts as "no"
-        DWORD allowed = 0;
-        HANDLE data = GetClipboardData(format);
-        if (data && GlobalSize(data) >= sizeof(allowed)) {
-            if (const void* source = GlobalLock(data)) {
-                memcpy(&allowed, source, sizeof(allowed));
-                GlobalUnlock(data);
-            }
-        }
-        if (!allowed) {
-            return true;
+// The clipboard must be open
+quint32 readValue(const wchar_t* name)
+{
+    DWORD value = 0;
+    HANDLE data = GetClipboardData(RegisterClipboardFormatW(name));
+    if (data && GlobalSize(data) >= sizeof(value)) {
+        if (const void* source = GlobalLock(data)) {
+            memcpy(&value, source, sizeof(value));
+            GlobalUnlock(data);
         }
     }
-
-    return false;
+    return value;
 }
 
 }
@@ -92,7 +80,7 @@ LocalClip WinClipboard::read(int maxLength)
     }
 
     clip.kind = LocalClip::Kind::Nothing;
-    if (!isExcluded()) {
+    if (!ClipboardPrivacy::isPrivate(hasFormat, readValue)) {
         HANDLE data = GetClipboardData(CF_UNICODETEXT);
         if (const wchar_t* text = data ? static_cast<const wchar_t*>(GlobalLock(data)) : nullptr) {
             const size_t limit = qMin<size_t>(GlobalSize(data) / sizeof(wchar_t), static_cast<size_t>(maxLength) + 1);
@@ -130,7 +118,7 @@ bool WinClipboard::write(const QString& text, quint32 expectedSequence)
 
         // The host doesn't tell if this is a password, so keep it out of the history and the cloud
         const DWORD no = 0;
-        for (const wchar_t* name : NO_FORMATS) {
+        for (const wchar_t* name : ClipboardPrivacy::ALLOW_FORMATS) {
             setData(RegisterClipboardFormatW(name), copyToGlobal(&no, sizeof(no)));
         }
     }

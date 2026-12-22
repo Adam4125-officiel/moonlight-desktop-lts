@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QByteArrayList>
 #include <QString>
 
 #include <functional>
@@ -11,7 +12,8 @@
 // Text clipboard sync with an Apollo host, over GET and POST /actions/clipboard?type=text on HTTPS.
 //
 // - Stream window gains focus: send the local text, if the local clipboard changed and the host doesn't have
-//   the same text. The first time, this needs a fetch to know what the host has.
+//   the same text. The first time, this needs a fetch to know what the host has. If that isn't text, or too
+//   much of it, only text that was copied after the stream started is sent.
 // - Stream window loses focus: fetch the host's text, and apply it if the host clipboard changed.
 //
 // There is no polling. Clipboards hold passwords: never log their contents or put them in error text.
@@ -55,7 +57,8 @@ public:
     enum class Status
     {
         Failed,   // No reply or any other error, including HTTP 500 (clipboard busy). May work next time.
-        Denied,   // HTTP 4xx: no permission. Not tried again during this stream.
+        Denied,   // HTTP 4xx: no permission. This direction isn't tried again during this stream.
+        Unknown,  // HTTP 404: the host doesn't know the request. Nothing is tried again during this stream.
         TooLarge, // The host's text is longer than ClipboardSync::MAX_TRANSFER_BYTES
         Ok        // HTTP 200, which is not yet a success: stock hosts may send it with an error document
     };
@@ -163,13 +166,18 @@ private:
     bool m_NextIsManual = false;
     std::optional<ManualResult> m_ManualResult;
 
-    // The local clipboard as of the running request, and the last one that needs no more sending
+    // The local clipboard that the running request sends or may replace, the one when the focus was last lost,
+    // and the last one that needs no more sending
     quint32 m_RequestSequence = 0;
+    quint32 m_FocusLostSequence = 0;
+    quint32 m_StartSequence = 0;
     std::optional<quint32> m_HandledSequence;
 
-    // Hashes of the host's last known text, and of text that was sent without knowing if it arrived
+    // Hashes of the host's last known text, and of what was sent since the last success, newest last. Failed
+    // sends may have arrived, even late, and such text must not come back as if it were new.
+    static constexpr int MAX_SENT_HASHES = 16;
     std::optional<QByteArray> m_HostHash;
-    QByteArray m_SentHash;
+    QByteArrayList m_SentHashes;
 
     // m_HostHash was seen on the host since the stream window last had the focus, or during this focus
     bool m_HostHashIsCurrent = false;

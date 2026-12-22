@@ -1,3 +1,4 @@
+#include "clipboardprivacy.h"
 #include "clipboardsync.h"
 
 #include <QSemaphore>
@@ -7,6 +8,7 @@
 
 #include <atomic>
 #include <list>
+#include <map>
 #include <stdexcept>
 #include <vector>
 
@@ -122,8 +124,12 @@ public:
 
 struct Fixture
 {
-    explicit Fixture(ClipboardSync::Config config = { true, true, true })
+    // The text is what was copied before the stream
+    explicit Fixture(ClipboardSync::Config config = { true, true, true }, const char* localText = nullptr)
     {
+        if (localText) {
+            local.copy(localText);
+        }
         sync = std::make_unique<ClipboardSync>(config, std::make_unique<FakeClipboard>(local), host,
                                                [this]() { wakes++; },
                                                [this](std::function<void()> job) { jobs.push_back(std::move(job)); });
@@ -287,7 +293,7 @@ private slots:
         f.lose();
         f.local.copy("secret");
         f.lose();
-        QCOMPARE(f.local.reads, 1);
+        QCOMPARE(f.local.reads, 0);
         QVERIFY(f.host->posts.isEmpty());
 
         // Nor by a send that was waiting for another request
@@ -310,15 +316,12 @@ private slots:
             { "same", "same", false },
             { "a\nb", "a\r\nb", false },
             { "new", "old", true },
-            { "new", "", true },
+            { "new", "", false },
             { nullptr, "old", false },
         };
 
         for (const auto& c : cases) {
-            Fixture f;
-            if (c.local) {
-                f.local.copy(c.local);
-            }
+            Fixture f({ true, true, true }, c.local);
             f.host->text = c.host;
             f.gain();
             QCOMPARE(f.host->gets, 1);
@@ -363,12 +366,11 @@ private slots:
         QCOMPARE(g.host->gets, 1);
         QCOMPARE(g.host->posts.size(), 1);
 
-        // Too large to compare, but certainly not the same
-        Fixture h;
-        h.local.copy("one");
+        // Too large, so the host has something that could be lost
+        Fixture h({ true, true, true }, "one");
         h.host->getReply = Reply { Status::TooLarge, {} };
         h.gain();
-        QCOMPARE(h.host->posts.size(), 1);
+        QVERIFY(h.host->posts.isEmpty());
         h.host->getReply.reset();
         h.host->text = "two";
         h.lose();
@@ -387,6 +389,35 @@ private slots:
         QCOMPARE(i.host->gets, 1);
         QVERIFY(i.host->posts.isEmpty());
         QCOMPARE(i.local.reads, 0);
+    }
+
+    void firstFetchFindsNoText()
+    {
+        constexpr int MAX = ClipboardSync::MAX_TEXT_BYTES;
+        const Reply replies[] = { { Status::Ok, {} }, { Status::Ok, "a\xFF" }, { Status::Ok, QByteArray(MAX + 1, 'x') },
+                                  { Status::TooLarge, {} } };
+        for (const Reply& reply : replies) {
+            // Text from before the stream doesn't replace what may be an image or a long text
+            Fixture f({ true, true, true }, "before");
+            f.host->getReply = reply;
+            f.gain();
+            f.lose();
+            f.gain();
+            QVERIFY(f.host->posts.isEmpty());
+
+            // A new copy does, even of the same text
+            f.lose();
+            f.local.copy("before");
+            f.gain();
+            QCOMPARE(f.host->posts, QByteArrayList { "before" });
+
+            // Also if it was made before the first focus
+            Fixture g({ true, true, true }, "before");
+            g.local.copy("during");
+            g.host->getReply = reply;
+            g.gain();
+            QCOMPARE(g.host->posts, QByteArrayList { "during" });
+        }
     }
 
     void focusLostDuringFirstFetch()
@@ -626,6 +657,46 @@ private slots:
         QCOMPARE(f.host->posts, (QByteArrayList { "one", "two" }));
     }
 
+    void severalSendsTimeOut()
+    {
+        // Any of them may have arrived, in any order
+        Fixture f;
+        f.host->text = "old";
+        f.gain();
+        f.host->postReply = Reply { Status::Failed, {} };
+        for (const char* text : { "one", "two", "three" }) {
+            f.local.copy(text);
+            f.gain();
+        }
+        for (const char* text : { "old", "one", "three", "two" }) {
+            f.host->text = text;
+            f.lose();
+        }
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.local.text, QString("three"));
+
+        // Later, the same text can be a new copy on the host
+        f.host->postReply.reset();
+        f.gain();
+        QCOMPARE(f.host->text, QByteArray("three"));
+        f.host->text = "one";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "one" });
+
+        // The list doesn't grow forever
+        f.host->postReply = Reply { Status::Failed, {} };
+        for (int i = 0; i < 100; i++) {
+            f.local.copy(QString::number(i));
+            f.gain();
+        }
+        f.host->text = "99";
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 1);
+        f.host->text = "0";
+        f.lose();
+        QCOMPARE(f.local.writes.size(), 2);
+    }
+
     void deniedDirectionStops()
     {
         Fixture f;
@@ -645,6 +716,33 @@ private slots:
         const int gets = f.host->gets;
         f.lose();
         QCOMPARE(f.host->gets, gets);
+    }
+
+    void unknownRequestStopsEverything()
+    {
+        // On the first fetch, on a later one, and on a send
+        for (int i = 0; i < 3; i++) {
+            Fixture f;
+            if (i > 0) {
+                f.gain();
+            }
+            (i < 2 ? f.host->getReply : f.host->postReply) = Reply { Status::Unknown, {} };
+            f.local.copy("one");
+            if (i == 1) {
+                f.lose();
+            }
+            f.gain();
+            const int calls = f.local.calls;
+            const int gets = f.host->gets;
+            QCOMPARE(f.host->posts.size(), i == 2 ? 1 : 0);
+
+            f.local.copy("two");
+            f.gain();
+            f.lose();
+            QCOMPARE(f.host->posts.size(), i == 2 ? 1 : 0);
+            QCOMPARE(f.host->gets, gets);
+            QCOMPARE(f.local.calls, calls);
+        }
     }
 
     void errorDocumentWithHttp200()
@@ -694,6 +792,45 @@ private slots:
         QCOMPARE(f.host->posts, QByteArrayList { "local" });
         f.lose();
         QVERIFY(f.local.writes.isEmpty());
+    }
+
+    void localCopyBeforeWaitingFetchWins()
+    {
+        // The fetch has to wait for a slow send, and the user copies something in the meantime
+        Fixture f;
+        f.gain();
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->focusLost();
+        f.local.copy("newer");
+        f.step();
+        f.host->text = "host";
+        f.settle();
+        QVERIFY(f.local.writes.isEmpty());
+        QCOMPARE(f.local.text, QString("newer"));
+
+        // The same with a slow fetch, whose own reply is outdated too
+        Fixture g;
+        g.gain();
+        g.host->text = "host";
+        g.sync->focusLost();
+        g.local.copy("newer");
+        g.sync->focusGained();
+        g.sync->focusLost();
+        g.settle();
+        QVERIFY(g.local.writes.isEmpty());
+
+        // Text from the first fetch doesn't count as a local copy for the second one
+        Fixture h;
+        h.gain();
+        h.host->text = "host";
+        h.sync->focusLost();
+        h.sync->focusGained();
+        h.sync->focusLost();
+        h.step();
+        h.host->text = "host 2";
+        h.settle();
+        QCOMPARE(h.local.writes, (QStringList { "host", "host 2" }));
     }
 
     void quickFocusChanges()
@@ -759,6 +896,63 @@ private slots:
             QCOMPARE(f.wakes, wakes + 1);
             QCOMPARE(f.local.calls, calls);
         }
+    }
+
+    void privateFormats()
+    {
+        const auto isPrivate = [](const std::map<std::wstring, quint32>& formats) {
+            return ClipboardPrivacy::isPrivate([&](const wchar_t* name) { return formats.count(name) != 0; },
+                                               [&](const wchar_t* name) { return formats.at(name); });
+        };
+
+        QVERIFY(!isPrivate({}));
+        QVERIFY(!isPrivate({ { L"HTML Format", 0 } }));
+        QVERIFY(isPrivate({ { L"ExcludeClipboardContentFromMonitorProcessing", 1 } }));
+        QVERIFY(isPrivate({ { L"Clipboard Viewer Ignore", 1 } }));
+        QVERIFY(isPrivate({ { L"Clipboard Viewer Ignore", 0 } }));
+        QVERIFY(!isPrivate({ { L"CanIncludeInClipboardHistory", 1 }, { L"CanUploadToCloudClipboard", 1 } }));
+        QVERIFY(isPrivate({ { L"CanIncludeInClipboardHistory", 0 }, { L"CanUploadToCloudClipboard", 1 } }));
+        QVERIFY(isPrivate({ { L"CanIncludeInClipboardHistory", 1 }, { L"CanUploadToCloudClipboard", 0 } }));
+    }
+
+    void lostWake()
+    {
+        const auto runWithoutWake = [](Fixture& f) {
+            const auto job = std::move(f.jobs.front());
+            f.jobs.pop_front();
+            job();
+        };
+
+        // The reply is processed at the next focus change, and nothing stalls
+        Fixture f;
+        f.sync->focusGained();
+        runWithoutWake(f);
+        f.host->text = "host";
+        f.lose();
+        QCOMPARE(f.local.writes, QStringList { "host" });
+
+        f.local.copy("one");
+        f.sync->focusGained();
+        runWithoutWake(f);
+        f.local.copy("two");
+        f.gain();
+        QCOMPARE(f.host->posts, (QByteArrayList { "one", "two" }));
+
+        f.host->text = "host 2";
+        f.sync->focusLost();
+        runWithoutWake(f);
+        f.gain();
+        QCOMPARE(f.local.writes.size(), 2);
+        QCOMPARE(f.host->posts.size(), 2);
+
+        // A waiting send doesn't start when the focus is lost
+        Fixture g;
+        g.local.copy("one");
+        g.sync->focusGained();
+        runWithoutWake(g);
+        g.lose();
+        QVERIFY(g.host->posts.isEmpty());
+        QCOMPARE(g.local.reads, 0);
     }
 
     void spuriousWake()
@@ -893,6 +1087,18 @@ private slots:
         QVERIFY(!f.sync->takeManualResult());
         f.step();
         QVERIFY(f.sync->takeManualResult() == Result::Fetched);
+    }
+
+    void manualSendAfterFailedFetch()
+    {
+        Fixture f;
+        f.host->getReply = Reply { Status::Failed, {} };
+        f.local.copy("one");
+        f.sync->focusGained();
+        f.sync->sendNow();
+        f.settle();
+        QCOMPARE(f.host->posts, QByteArrayList { "one" });
+        QVERIFY(f.sync->takeManualResult() == ClipboardSync::ManualResult::Sent);
     }
 
     void manualNeedsPermission()

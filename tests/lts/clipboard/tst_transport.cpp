@@ -184,7 +184,7 @@ private slots:
                 m_Server.respond(status, "");
                 m_Server.close = true;
                 const Reply reply = post ? transport()->post("text") : transport()->get();
-                QCOMPARE(reply.status, Status::Denied);
+                QCOMPARE(reply.status, QByteArray(status).startsWith("404") ? Status::Unknown : Status::Denied);
                 QCOMPARE(m_Server.requests, 1);
             }
         }

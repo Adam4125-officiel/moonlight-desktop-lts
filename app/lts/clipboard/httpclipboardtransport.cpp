@@ -136,6 +136,10 @@ ClipboardTransport::Reply HttpClipboardTransport::request(const QByteArray* post
     if (manager.isTooLarge()) {
         reply.status = Status::TooLarge;
     }
+    else if (manager.httpStatus() == 404) {
+        reply.status = Status::Unknown;
+        qInfo("Clipboard sync: the host doesn't support it (HTTP 404). Not trying again during this stream.");
+    }
     else if (manager.httpStatus() / 100 == 4) {
         reply.status = Status::Denied;
         qInfo("Clipboard sync: the host refused to %s text (HTTP %d). Not trying again during this stream.",

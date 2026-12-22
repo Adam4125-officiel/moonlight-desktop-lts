@@ -104,7 +104,10 @@ ClipboardSync::ClipboardSync(const Config& config, std::unique_ptr<LocalClipboar
 
     if (!m_Config.enabled || !m_Local || !m_Transport) {
         stop();
+        return;
     }
+
+    m_StartSequence = m_Local->sequence();
 }
 
 ClipboardSync::~ClipboardSync()
@@ -117,7 +120,7 @@ void ClipboardSync::stop()
     m_Config = Config();
     m_Next = Action::None;
     m_HostHash.reset();
-    m_SentHash.clear();
+    m_SentHashes.clear();
 
     {
         QMutexLocker locker(&m_Shared->lock);
@@ -133,6 +136,9 @@ void ClipboardSync::stop()
 
 void ClipboardSync::focusGained()
 {
+    // In case wake didn't get through, for example because the event queue was full
+    processReplies();
+
     if (m_Config.enabled) {
         // This replaces a waiting fetch: the user is back on the host
         m_Next = Action::Send;
@@ -148,6 +154,10 @@ void ClipboardSync::focusLost()
         m_Next = Action::Fetch;
         m_NextIsManual = false;
         m_HostHashIsCurrent = false;
+        // Not when the fetch starts, which can be much later: whatever is copied here from now on is newer
+        m_FocusLostSequence = m_Local->sequence();
+        // See focusGained(). Only now, so that a waiting send doesn't start.
+        processReplies();
         runNext();
     }
 }
@@ -166,6 +176,8 @@ void ClipboardSync::fetchNow()
     if (canFetch()) {
         m_Next = Action::Fetch;
         m_NextIsManual = true;
+        // Whatever is copied here from now on is newer
+        m_FocusLostSequence = m_Local->sequence();
         runNext();
     }
 }
@@ -217,7 +229,11 @@ void ClipboardSync::send()
             // Sending the same text again would remove its formatting on the host
             if (m_RunningIsManual || !m_HostHashIsCurrent || m_HostHash != bodyHash) {
                 m_RequestSequence = clip.sequence;
-                m_SentHash = bodyHash;
+                m_SentHashes.removeOne(bodyHash);
+                m_SentHashes.append(bodyHash);
+                if (m_SentHashes.size() > MAX_SENT_HASHES) {
+                    m_SentHashes.removeFirst();
+                }
                 request(Action::Send, body);
                 return;
             }
@@ -235,7 +251,7 @@ void ClipboardSync::send()
 void ClipboardSync::fetch()
 {
     if (m_Config.canFetch) {
-        m_RequestSequence = m_Local->sequence();
+        m_RequestSequence = m_FocusLostSequence;
         request(Action::Fetch);
     }
 }
@@ -286,7 +302,11 @@ void ClipboardSync::processReplies()
         m_ManualResult = ManualResult::Failed;
     }
 
-    if (std::exchange(m_Running, Action::None) == Action::Send) {
+    const Action finished = std::exchange(m_Running, Action::None);
+    if (reply->status == ClipboardTransport::Status::Unknown) {
+        stop();
+    }
+    else if (finished == Action::Send) {
         handleSendReply(*reply);
     }
     else {
@@ -309,7 +329,8 @@ void ClipboardSync::handleSendReply(const ClipboardTransport::Reply& reply)
             m_ManualResult = ManualResult::Sent;
         }
         m_HandledSequence = m_RequestSequence;
-        m_HostHash = std::exchange(m_SentHash, QByteArray());
+        m_HostHash = m_SentHashes.last();
+        m_SentHashes.clear();
         // If the focus was lost in the meantime, a fetch is waiting
         m_HostHashIsCurrent = m_Next != Action::Fetch;
         return;
@@ -317,7 +338,7 @@ void ClipboardSync::handleSendReply(const ClipboardTransport::Reply& reply)
 
     if (reply.status == ClipboardTransport::Status::Denied) {
         m_Config.canSend = false;
-        m_SentHash.clear();
+        m_SentHashes.removeLast();
     }
     // Otherwise the text is sent again when the focus comes back
 }
@@ -329,7 +350,7 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
         return;
     }
     if (reply.status == ClipboardTransport::Status::Failed) {
-        if (!m_HostHash && m_Next == Action::Send) {
+        if (!m_HostHash && m_Next == Action::Send && !m_NextIsManual) {
             // Without knowing what the host has, wait for the next focus change
             m_Next = Action::None;
         }
@@ -351,18 +372,22 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
     }
 
     if (utf8.isEmpty() || utf8.size() > MAX_TEXT_BYTES) {
-        // No text, a busy clipboard or something we don't take. The host doesn't say which.
+        // No text, or text that we don't take
         if (m_RunningIsManual) {
             m_ManualResult = ManualResult::NoText;
         }
         if (!m_HostHash) {
             m_HostHash = hash(QByteArray());
+
+            // For an image, files, a busy clipboard and nothing at all, Apollo sends the same empty reply. So don't
+            // replace it with something that may have been copied long before the stream. A new copy is sent.
+            m_HandledSequence = m_StartSequence;
         }
         return;
     }
 
     const QByteArray textHash = hash(utf8);
-    const bool isNew = m_HostHash && m_HostHash != textHash && m_SentHash != textHash;
+    const bool isNew = m_HostHash && m_HostHash != textHash && !m_SentHashes.contains(textHash);
 
     if (isNew || m_RunningIsManual) {
         text.replace(u'\n', QLatin1String("\r\n"));
@@ -371,15 +396,18 @@ void ClipboardSync::handleFetchReply(const ClipboardTransport::Reply& reply)
             if (m_RunningIsManual) {
                 m_ManualResult = ManualResult::Fetched;
             }
+            // A waiting fetch may still replace this, as it isn't the user's copy
+            m_FocusLostSequence = *m_HandledSequence;
         }
         else if (m_Local->sequence() == m_RequestSequence) {
             // The clipboard was busy, so the text is still new next time
             return;
         }
         // else something was copied here in the meantime, and the newest copy wins
+
+        m_SentHashes.clear();
     }
 
     m_HostHash = textHash;
     m_HostHashIsCurrent = m_Next != Action::Fetch;
-    m_SentHash.clear();
 }
