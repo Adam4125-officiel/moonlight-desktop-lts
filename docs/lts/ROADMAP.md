@@ -29,8 +29,8 @@ confirmed it works.
 | `feat/updater` | Updater integration and release pipeline, on top of the finished `feat/updater-core` | before rc.1, after review |
 | `fix/box-art-folder` | Safe folder names for cached box art | before rc.1 |
 | `feat/apollo-capabilities` (PR #5, draft) | Step 4: detection, virtual display + scale factor. Reviewed, CI green | after rc.1 |
-| `feat/server-commands` | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours | after PR #5 |
-| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Security review done, fixes in progress | after PR #5 |
+| `feat/server-commands` (PR #11, draft) | Step 4: in-stream command list. Built on PR #5, switches the protocol library to ours. Reviewed | after PR #5 |
+| `feat/otp-pairing` (PR #4, draft) | Step 4: OTP pairing. Review findings fixed, CI green. Look at the fix commits once more before merging | after PR #5 |
 | `feat/clipboard-sync` | Step 4: clipboard core, new files only | after rc.1 |
 
 Merged in the protocol library, not used here yet: `LiSendExecServerCmd()` (`a43288b2`).
