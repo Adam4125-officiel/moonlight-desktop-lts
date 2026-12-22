@@ -37,11 +37,17 @@ published rc.1 to it. Left: tag, the owner approves, publish the wiki pages for 
 
 | Branch | What |
 |---|---|
-| `feat/stream-menu` (PR in progress) | One menu for every in-stream function: Ctrl+Alt+Shift+O, or Select+L1+R1+Y on a controller. Monitor switching shows the system's screen names if the host has the API below, else numbers |
-| `feat/metered-bitrate` (PR #18, CI green, not reviewed) | Lower bitrate, a quarter by default: never, on metered connections, or always (slow network) |
-| `feat/display-list` (apollo-lts PR #27, reviewed) | Host API to list monitors by name and switch to one. Pull request only: no apollo-lts release without the owner |
+| `feat/stream-menu` (PR #19, CI green, in review) | One menu for every in-stream function: Ctrl+Alt+Shift+O, or Select+L1+R1+Y on a controller. Monitor switching shows the system's screen names if the host has the API below, else numbers |
+| `feat/metered-bitrate` (PR #18, CI green, in review) | Lower bitrate, a quarter by default: never, on metered connections, or always (slow network) |
+| `feat/display-list` (apollo-lts PR #27, reviewed) | Host API to list monitors by name and switch to one. See the order below |
 
-Monitor names need an apollo-lts release with that API, which the owner decides on. Undecided: settings profiles.
+Order agreed with the owner on 2026-12-22, so that host and client never change at the same time:
+
+1. The owner tests `v1.0.0-rc.2` and says it works.
+2. Then merge apollo-lts PR #27 and publish it as a release candidate (`rc` channel only). Its stable release needs a separate OK.
+3. Then `v1.0.0-rc.3`.
+
+Undecided: settings profiles.
 
 **Before stable `v1.0.0`:** a badly signed test release is refused (`TESTING.md` U4, needs the owner's OK).
 
