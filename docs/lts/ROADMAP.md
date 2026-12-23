@@ -30,18 +30,20 @@ install folder record (`FEATURE-updater.md`).
 
 ## Next
 
-`v1.0.0-rc.3` is published (2026-12-23). The owner tested it and asked for a better looking stream menu, then stable `v1.0.0` right
-away, without another hands-on test.
+**`v1.0.0` stable is published** (2026-12-23), signature verified. It is `v1.0.0-rc.3`, tested by the owner, plus the new look of the
+stream menu, which was reviewed and checked in pictures drawn on Windows, but not in a real stream or on an HDR screen.
 
-1. `feat/menu-look`: new look only, no change in behavior. Then `version.txt` `1.0.0`, tag `v1.0.0`.
-2. After publishing: verify files and signature, put the prepared release notes on the release, publish the wiki branch `stable-1.0.0`,
-   update the README's test version note.
-3. Clean up merged branches and worktrees.
+**Not tried by hand yet**
+- The new menu look, also with HDR. Server commands. A password from a password manager.
+- Updating from rc.3 or later (Moonlight starts again by itself).
+- A badly signed test release (`TESTING.md` U4). CI covers the signature check.
 
-**Afterwards**
-- Not tried by hand yet: server commands, a password from a password manager, updating from rc.3 to a later version, a badly signed
-  test release (`TESTING.md` U4; CI covers the signature check).
-- Undecided: settings profiles ("Home", "On the road").
+**Small things for `v1.0.1`** (from the review of the menu's drawing code)
+- `d3d11va.cpp`: with HDR, convert the menu's picture before the old one is removed (it can blink for one frame), and set the HDR
+  flag only if `SetColorSpace1` succeeded.
+- The menu is cut off in windows smaller than about 172x234 pixels.
+
+**Undecided:** settings profiles ("Home", "On the road").
 
 ## Needs the owner
 
