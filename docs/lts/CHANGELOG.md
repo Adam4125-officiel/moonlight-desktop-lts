@@ -4,6 +4,8 @@ User-visible changes, newest first.
 
 ## 1.0.0
 
+The first stable version. It has everything from the release candidates below. New since 1.0.0-rc.3:
+
 - **New look for the stream menu:** a clean dark panel in Moonlight's colors that is easy to read over any game. Accented
   letters and other scripts in monitor and command names now show too.
 
