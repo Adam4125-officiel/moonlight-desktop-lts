@@ -8,6 +8,7 @@
 
 #include "streaming/streamutils.h"
 #include "streaming/session.h"
+#include "lts/streammenu/menusurface.h" // moonlight-lts:
 
 #include <SDL_syswm.h>
 
@@ -843,6 +844,12 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
         }
 
         m_SwapChainColorTrc = frame->color_trc;
+
+        // moonlight-lts: the stream menu needs other colors now
+        const bool hdrOutput = frame->color_trc == AVCOL_TRC_SMPTE2084;
+        if (m_LtsHdrOutput.exchange(hdrOutput) != hdrOutput) {
+            StreamMenu::requestRedraw();
+        }
     }
 
     // Present according to the decoder parameters
@@ -1162,6 +1169,11 @@ void D3D11VARenderer::notifyOverlayUpdated(Overlay::OverlayType type)
     if (!overlayEnabled) {
         SDL_FreeSurface(newSurface);
         return;
+    }
+
+    // moonlight-lts: the pixels are copied into the swapchain as they are, and HDR10 would show them far too bright
+    if (type == Overlay::OverlayServerCommands && m_LtsHdrOutput) {
+        convertMenuSurfaceToHdr10(newSurface);
     }
 
     // Create a texture with our pixel data

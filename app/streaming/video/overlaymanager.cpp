@@ -146,8 +146,14 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
         return;
     }
 
+    // moonlight-lts: the panel of the stream menu
+    SDL_Surface* paintedSurface = nullptr;
+    if (type == OverlayType::OverlayServerCommands && m_Overlays[type].enabled && m_ServerCommandsPainter) {
+        paintedSurface = m_ServerCommandsPainter();
+    }
+
     // Construct the required font to render the overlay
-    if (m_Overlays[type].font == nullptr) {
+    if (m_Overlays[type].font == nullptr && paintedSurface == nullptr) { // moonlight-lts: no font for a painted surface
         if (m_FontData.isEmpty()) {
             SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
                          "SDL overlay font failed to load");
@@ -171,6 +177,7 @@ void OverlayManager::notifyOverlayUpdated(OverlayType type)
     // Exchange the old surface with the new one
     SDL_Surface* oldSurface = (SDL_Surface*)SDL_AtomicSetPtr(
         (void**)&m_Overlays[type].surface,
+        paintedSurface != nullptr ? paintedSurface : // moonlight-lts:
         m_Overlays[type].enabled ?
             // The _Wrapped variant is required for line breaks to work
             RenderTextOutlinedWrapped(m_Overlays[type].font,

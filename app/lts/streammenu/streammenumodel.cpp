@@ -18,6 +18,48 @@ constexpr int SHORTCUT_COLUMN = 27;
 // The rows with a digit are 1 to 9 and then 0
 constexpr int MAX_DIGITS = 10;
 
+// Entries that belong together. A line separates them from the next ones.
+enum class Group { Stream, Host, View, Leave };
+
+Group groupOf(MenuAction action)
+{
+    switch (action) {
+    case MenuAction::OpenMonitors:
+    case MenuAction::OpenServerCommands:
+    case MenuAction::SendClipboard:
+    case MenuAction::FetchClipboard:
+    case MenuAction::OpenKeys:
+        return Group::Host;
+    case MenuAction::ToggleStatistics:
+    case MenuAction::ToggleMouseMode:
+    case MenuAction::ToggleFullScreen:
+    case MenuAction::Minimize:
+    case MenuAction::OpenMore:
+        return Group::View;
+    case MenuAction::Disconnect:
+    case MenuAction::DisconnectAndExit:
+    case MenuAction::AskQuitGame:
+    case MenuAction::QuitGame:
+        return Group::Leave;
+    default:
+        return Group::Stream;
+    }
+}
+
+bool opensPage(MenuAction action)
+{
+    switch (action) {
+    case MenuAction::OpenMonitors:
+    case MenuAction::OpenServerCommands:
+    case MenuAction::OpenKeys:
+    case MenuAction::OpenMore:
+    case MenuAction::AskQuitGame:
+        return true;
+    default:
+        return false;
+    }
+}
+
 }
 
 std::optional<StreamMenuModel::KeyInput> StreamMenuModel::inputForKey(SDL_Scancode key, bool numLock)
@@ -242,8 +284,9 @@ void StreamMenuModel::setServerCommands(const QStringList& names, const QString&
     page.loading = false;
     page.message = names.isEmpty() ? error : QString();
     for (int i = 0; i < names.size(); i++) {
-        page.entries.append({ MenuAction::RunServerCommand,
-                              menuLabel(names.at(i), QStringLiteral("Command ") + QString::number(i + 1)), QString(), i });
+        const QString placeholder = QStringLiteral("Command ") + QString::number(i + 1);
+        page.entries.append({ MenuAction::RunServerCommand, menuLabel(names.at(i), placeholder), QString(), i, true,
+                              menuName(names.at(i), placeholder) });
     }
 }
 
@@ -265,9 +308,10 @@ void StreamMenuModel::setMonitors(const QVector<StreamMenuMonitor>& monitors)
 
     for (int i = 0; i < monitors.size(); i++) {
         const StreamMenuMonitor& monitor = monitors.at(i);
-        page.entries.append({ MenuAction::SwitchMonitor,
-                              menuLabel(monitor.label, QStringLiteral("Monitor ") + QString::number(i + 1)),
-                              monitor.active ? QStringLiteral("(active)") : QString(), monitor.action });
+        const QString placeholder = QStringLiteral("Monitor ") + QString::number(i + 1);
+        page.entries.append({ MenuAction::SwitchMonitor, menuLabel(monitor.label, placeholder),
+                              monitor.active ? QStringLiteral("(active)") : QString(), monitor.action, true,
+                              menuName(monitor.label, placeholder), monitor.active });
         if (monitor.active) {
             page.selected = i;
         }
@@ -391,7 +435,7 @@ StreamMenuModel::Result StreamMenuModel::activate(int index)
         result.closed = true;
         result.action = entry.action;
         result.value = entry.value;
-        result.label = entry.label;
+        result.label = entry.hostName.isEmpty() ? entry.label : entry.hostName;
         return result;
     }
 }
@@ -412,6 +456,82 @@ QString StreamMenuModel::title(Page page)
     default:
         return QStringLiteral("Moonlight menu");
     }
+}
+
+MenuView::Row StreamMenuModel::viewOf(const Entry& entry)
+{
+    MenuView::Row row;
+    row.label = entry.label;
+    row.detail = entry.shortcut;
+    row.submenu = opensPage(entry.action);
+    row.warning = groupOf(entry.action) == Group::Leave;
+
+    if (!entry.hostName.isEmpty()) {
+        row.label = entry.hostName;
+        row.detail = entry.active ? QStringLiteral("Current") : QString();
+        row.hostText = true;
+        return row;
+    }
+
+    if (row.submenu && row.label.endsWith(QStringLiteral("..."))) {
+        // The arrow says the same
+        row.label.chop(3);
+    }
+
+    // "Win+D (desktop)": the explanation has its own column
+    const int bracket = int(row.label.indexOf(QStringLiteral(" (")));
+    if (row.detail.isEmpty() && bracket > 0 && row.label.endsWith(QLatin1Char(')'))) {
+        row.detail = row.label.mid(bracket + 2).chopped(1);
+        row.detail[0] = row.detail.at(0).toUpper();
+        row.label.truncate(bracket);
+    }
+    return row;
+}
+
+MenuView StreamMenuModel::view() const
+{
+    MenuView view;
+    if (!isOpen()) {
+        return view;
+    }
+
+    const OpenPage& page = m_Pages.last();
+    const int rows = rowsPerPage(page.page);
+    const int count = int(page.entries.size());
+    const int first = page.selected / rows * rows;
+
+    view.title = title(page.page);
+    view.page = first / rows + 1;
+    view.pages = (count + rows - 1) / rows;
+    view.status = page.loading ? QStringLiteral("Loading...") : page.message;
+    view.message = m_Notice;
+
+    int number = 1;
+    for (int i = first; i < count && i < first + rows; i++) {
+        const Entry& entry = page.entries.at(i);
+
+        MenuView::Row row = viewOf(entry);
+        row.selected = i == page.selected;
+        row.firstOfGroup = i > first && page.page != Page::ConfirmQuit &&
+                groupOf(entry.action) != groupOf(page.entries.at(i - 1).action);
+        if (entry.hasDigit && number <= MAX_DIGITS) {
+            // There is no use for the digits with a controller
+            row.digit = m_Config.usesController ? QString() : QString::number(number % MAX_DIGITS);
+            number++;
+        }
+        view.rows.append(row);
+    }
+
+    if (view.pages > 1) {
+        view.hints.append({ { QStringLiteral("Left"), QStringLiteral("Right") }, QStringLiteral("Page") });
+    }
+    if (count > 0) {
+        view.hints.append({ { m_Config.usesController ? QStringLiteral("A") : QStringLiteral("Enter") },
+                            QStringLiteral("Select") });
+    }
+    view.hints.append({ { m_Config.usesController ? QStringLiteral("B") : QStringLiteral("Esc") },
+                        m_Pages.size() == 1 ? QStringLiteral("Close") : QStringLiteral("Back") });
+    return view;
 }
 
 // No QString::arg() here: a name could contain "%1"
@@ -464,7 +584,7 @@ QString StreamMenuModel::text() const
     }
 
     if (!m_Notice.isEmpty()) {
-        text += QLatin1Char('\n') + m_Notice;
+        text += QLatin1Char('\n') + menuPlainText(m_Notice);
     }
 
     text += QLatin1Char('\n');

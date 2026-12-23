@@ -1,5 +1,7 @@
 #include "streammenu.h"
 #include "menulabel.h"
+#include "menupanel.h"
+#include "menusurface.h"
 
 #include "backend/nvcomputer.h"
 #include "streaming/video/overlaymanager.h"
@@ -23,13 +25,19 @@ quint32 nextId()
     return lastId;
 }
 
-Uint32 timerCallback(Uint32, void* param)
+// The id of a timer, or 0 to draw the menu again
+void pushEvent(void* id)
 {
     SDL_Event event = {};
     event.type = SDL_USEREVENT;
     event.user.code = SDL_CODE_STREAM_MENU;
-    event.user.data1 = param;
+    event.user.data1 = id;
     SDL_PushEvent(&event);
+}
+
+Uint32 timerCallback(Uint32, void* param)
+{
+    pushEvent(param);
     return 0;
 }
 
@@ -77,14 +85,16 @@ StreamMenu::StreamMenu(QSharedPointer<NvComputer> computer, Overlay::OverlayMana
           },
           [this](const HostMonitor& monitor) {
               showMessage(QStringLiteral("The PC did not switch to this monitor:\n") +
-                          menuLabel(monitor.label, QStringLiteral("Monitor")));
+                          menuName(monitor.label, QStringLiteral("Monitor")));
           }
       })
 {
+    m_OverlayManager.setServerCommandsPainter([this]() { return paint(); });
 }
 
 StreamMenu::~StreamMenu()
 {
+    m_OverlayManager.setServerCommandsPainter(nullptr);
     stopMessageTimer();
     if (m_HostKeysTimer != 0) {
         SDL_RemoveTimer(m_HostKeysTimer);
@@ -220,6 +230,7 @@ void StreamMenu::handleUserEvent(const SDL_UserEvent* event)
 
     const quint32 id = (quint32)(uintptr_t)event->data1;
     if (id == 0) {
+        redraw();
         return;
     }
     if (id == m_MessageId) {
@@ -248,11 +259,30 @@ void StreamMenu::showMessage(const QString& message)
     }
 
     stopMessageTimer();
-    showText(message);
+    m_Message = message;
+    showText(menuPlainText(message));
     m_MessageId = nextId();
     m_MessageTimer = startTimer(MESSAGE_TIME_MS, m_MessageId);
 }
 
+SDL_Surface* StreamMenu::paint() const
+{
+    MenuView view;
+    if (m_Model.isOpen()) {
+        view = m_Model.view();
+    }
+    else {
+        view.message = m_Message;
+    }
+
+    int width = 0, height = 0;
+    if (m_Window != nullptr) {
+        SDL_GetWindowSize(m_Window, &width, &height);
+    }
+    return menuSurface(drawMenuPanel(view, QSize(width, height)));
+}
+
+// The text is only seen if the panel can't be drawn
 void StreamMenu::showText(const QString& text)
 {
     m_OverlayManager.setOverlayFontSize(Overlay::OverlayServerCommands, fontSize());
@@ -264,6 +294,11 @@ void StreamMenu::redraw()
 {
     m_OverlayManager.setOverlayFontSize(Overlay::OverlayServerCommands, fontSize());
     m_OverlayManager.setOverlayTextUpdated(Overlay::OverlayServerCommands);
+}
+
+void StreamMenu::requestRedraw()
+{
+    pushEvent(nullptr);
 }
 
 void StreamMenu::hideOverlay()
