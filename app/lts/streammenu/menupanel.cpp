@@ -4,6 +4,7 @@
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -496,6 +497,18 @@ QStringList menuFontFamilies()
             list.removeAll(segoe);
             list.prepend(segoe);
         }
+#ifdef Q_OS_WIN32
+        // For names in Chinese, Japanese and Korean. Qt's own choice can be an old font with bitmaps.
+        QStringList eastAsian = { QStringLiteral("Microsoft YaHei UI"), QStringLiteral("Yu Gothic UI"), QStringLiteral("Malgun Gothic") };
+        if (QLocale::system().language() == QLocale::Japanese) {
+            eastAsian.swapItemsAt(0, 1);
+        }
+        for (const QString& family : eastAsian) {
+            if (!list.contains(family) && QFontDatabase::hasFamily(family)) {
+                list.append(family);
+            }
+        }
+#endif
         return list;
     }();
     return families;
