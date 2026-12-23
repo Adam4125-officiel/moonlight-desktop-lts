@@ -221,10 +221,12 @@ HEADERS += lts/servercommands/servercommands.h
 
 # moonlight-lts: stream menu
 SOURCES += lts/streammenu/cursormove.cpp lts/streammenu/hostkeys.cpp lts/streammenu/hostmonitors.cpp \
-    lts/streammenu/inputgate.cpp lts/streammenu/menulabel.cpp lts/streammenu/monitorlist.cpp \
+    lts/streammenu/inputgate.cpp lts/streammenu/menulabel.cpp lts/streammenu/menupanel.cpp \
+    lts/streammenu/menusurface.cpp lts/streammenu/monitorlist.cpp \
     lts/streammenu/streammenu.cpp lts/streammenu/streammenuinput.cpp lts/streammenu/streammenumodel.cpp
 HEADERS += lts/streammenu/appafterstream.h lts/streammenu/cursormove.h lts/streammenu/hostkeys.h \
-    lts/streammenu/hostmonitors.h lts/streammenu/inputgate.h lts/streammenu/menulabel.h lts/streammenu/monitorlist.h \
+    lts/streammenu/hostmonitors.h lts/streammenu/inputgate.h lts/streammenu/menulabel.h lts/streammenu/menupanel.h \
+    lts/streammenu/menusurface.h lts/streammenu/menuview.h lts/streammenu/monitorlist.h \
     lts/streammenu/streammenu.h lts/streammenu/streammenumodel.h
 
 # moonlight-lts: clipboard sync

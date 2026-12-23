@@ -12,6 +12,7 @@ extern "C" {
 #include <wrl/client.h>
 #include <wrl/wrappers/corewrappers.h>
 
+#include <atomic> // moonlight-lts:
 #include <vector>
 
 class D3D11VARenderer : public IFFmpegRenderer
@@ -95,6 +96,7 @@ private:
     int m_DisplayWidth;
     int m_DisplayHeight;
     AVColorTransferCharacteristic m_SwapChainColorTrc;
+    std::atomic<bool> m_LtsHdrOutput { false }; // moonlight-lts: the swapchain is HDR10. For notifyOverlayUpdated().
 
     bool m_AllowTearing;
 

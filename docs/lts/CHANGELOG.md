@@ -2,6 +2,13 @@
 
 User-visible changes, newest first.
 
+## 1.0.0
+
+The first stable version. It has everything from the release candidates below. New since 1.0.0-rc.3:
+
+- **New look for the stream menu:** a clean dark panel in Moonlight's colors that is easy to read over any game. Accented
+  letters and other scripts in monitor and command names now show too.
+
 ## 1.0.0-rc.3
 
 - **Stream menu:** press Ctrl+Alt+Shift+O while streaming, or Select+L1+R1+Y on a controller. It has every function in one
