@@ -32,7 +32,7 @@ public:
     StreamMenu(const StreamMenu&) = delete;
     StreamMenu& operator=(const StreamMenu&) = delete;
 
-    // The overlay's font size depends on the size of the window
+    // The size of the panel depends on the size of the window
     void setWindow(SDL_Window* window) { m_Window = window; }
 
     // Whether we can show it at all. If not, the host must get its shortcuts like any other key.
@@ -62,6 +62,8 @@ public:
 
     // For a new renderer or window size
     void redraw();
+    // The same from any thread, a little later
+    static void requestRedraw();
 
     // Handles SDL_CODE_STREAM_MENU, SDL_CODE_SERVER_COMMANDS and SDL_CODE_HOST_MONITORS
     void handleUserEvent(const SDL_UserEvent* event);
@@ -71,6 +73,7 @@ private:
     void showMenu();
     void showMessage(const QString& message);
     void showText(const QString& text);
+    SDL_Surface* paint() const;
     void hideOverlay();
     void stopMessageTimer();
     int fontSize() const;
@@ -85,6 +88,7 @@ private:
     QVector<HostMonitor> m_Monitors;
 
     // Set while a message is shown without the menu
+    QString m_Message;
     quint32 m_MessageId = 0;
     SDL_TimerID m_MessageTimer = 0;
 

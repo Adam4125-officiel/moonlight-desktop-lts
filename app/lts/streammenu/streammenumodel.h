@@ -1,5 +1,7 @@
 #pragma once
 
+#include "menuview.h"
+
 #include "SDL_compat.h"
 
 #include <QString>
@@ -139,7 +141,10 @@ public:
     // Shown below the entries until the next input. May have several lines.
     void setNotice(const QString& notice) { m_Notice = notice; }
 
-    // Printable ASCII and line breaks
+    // What the panel shows
+    MenuView view() const;
+
+    // The same as printable ASCII and line breaks, for when the panel can't be drawn
     QString text() const;
 
 private:
@@ -150,6 +155,8 @@ private:
         QString shortcut;
         int value = -1;
         bool hasDigit = true;
+        QString hostName = QString(); // Text from the host. The label is its ASCII form.
+        bool active = false;          // The monitor that is streamed
     };
 
     struct OpenPage
@@ -168,6 +175,7 @@ private:
     QVector<Entry> confirmQuitEntries() const;
     QString shortcut(char letter, const char* controllerCombo = nullptr) const;
     Result activate(int index);
+    static MenuView::Row viewOf(const Entry& entry);
 
     static QString title(Page page);
     static int rowsPerPage(Page page);

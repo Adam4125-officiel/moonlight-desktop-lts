@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QReadWriteLock>
 
+#include <functional> // moonlight-lts:
+
 #include "SDL_compat.h"
 #include <SDL_ttf.h>
 
@@ -36,6 +38,9 @@ public:
     void setOverlayTextUpdated(OverlayType type);
     void setOverlayState(OverlayType type, bool enabled);
     void setOverlayFontSize(OverlayType type, int fontSize); // moonlight-lts: only for OverlayServerCommands
+    // moonlight-lts: draws OverlayServerCommands instead of the text, which is still shown if this gives no surface.
+    // Called by the thread that changes the overlay. We take ownership of the surface.
+    void setServerCommandsPainter(std::function<SDL_Surface*()> painter) { m_ServerCommandsPainter = std::move(painter); }
     SDL_Color getOverlayColor(OverlayType type);
     int getOverlayFontSize(OverlayType type);
     SDL_Surface* getUpdatedOverlaySurface(OverlayType type);
@@ -58,6 +63,7 @@ private:
     IOverlayRenderer* m_Renderer;
     QByteArray m_FontData;
     QReadWriteLock m_OverlayRendererLock;
+    std::function<SDL_Surface*()> m_ServerCommandsPainter; // moonlight-lts:
 };
 
 }
