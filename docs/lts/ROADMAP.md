@@ -30,22 +30,18 @@ install folder record (`FEATURE-updater.md`).
 
 ## Next
 
-**`v1.0.0-rc.3`** (owner requests of 2026-12-22):
+`v1.0.0-rc.3` is published (2026-12-23). The owner tested it and asked for a better looking stream menu, then stable `v1.0.0` right
+away, without another hands-on test.
 
-| Branch | What |
-|---|---|
-| merged (PR #19) | Stream menu, monitor switching with names, the mouse follows, lower bitrate |
-| `feat/update-comfort` | Moonlight starts again by itself after an update; a "Check for updates" button in Settings |
-| `feat/free-mouse` | Leaving full screen with Ctrl+Alt+Shift+X frees the mouse; "Free the mouse" on the menu's first page |
-| wiki | One page with every shortcut while streaming, and the menu |
+1. `feat/menu-look`: new look only, no change in behavior. Then `version.txt` `1.0.0`, tag `v1.0.0`.
+2. After publishing: verify files and signature, put the prepared release notes on the release, publish the wiki branch `stable-1.0.0`,
+   update the README's test version note.
+3. Clean up merged branches and worktrees.
 
-1. apollo-lts: PR #27 (monitor names) plus links to this client in its web page, then a release candidate on its `rc` channel. The
-   owner agreed; its stable release needs a separate OK.
-2. Then tag `v1.0.0-rc.3`. Test again: server commands, a password from a password manager.
-
-Undecided: settings profiles.
-
-**Before stable `v1.0.0`:** a badly signed test release is refused (`TESTING.md` U4, needs the owner's OK).
+**Afterwards**
+- Not tried by hand yet: server commands, a password from a password manager, updating from rc.3 to a later version, a badly signed
+  test release (`TESTING.md` U4; CI covers the signature check).
+- Undecided: settings profiles ("Home", "On the road").
 
 ## Needs the owner
 
